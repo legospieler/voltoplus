@@ -1,0 +1,48 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "VoltoPlus Simulator",
+        "description": "Startet einen lokalen HTTP-Endpunkt zur Simulation eines VoltoPlus.",
+        "data": {
+          "bind_address": "Bind-Adresse",
+          "port": "HTTP-Port"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Der VoltoPlus-Simulator ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HTTP-Listener",
+        "description": "Ändere Bind-Adresse und Port. Die Integration wird anschließend neu geladen.",
+        "data": {
+          "bind_address": "Bind-Adresse",
+          "port": "HTTP-Port"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "voltage_l1": {"name": "Spannung L1"},
+      "voltage_l2": {"name": "Spannung L2"},
+      "voltage_l3": {"name": "Spannung L3"},
+      "current_l1": {"name": "Strom L1"},
+      "current_l2": {"name": "Strom L2"},
+      "current_l3": {"name": "Strom L3"},
+      "active_power": {"name": "Wirkleistung"},
+      "energy_import": {"name": "Energie Netzbezug"},
+      "energy_export": {"name": "Energie Einspeisung"}
+    },
+    "number": {
+      "power_setpoint": {"name": "Simulierte Wirkleistung"}
+    },
+    "switch": {
+      "enabled": {"name": "Simulation aktiv"}
+    }
+  }
+}
