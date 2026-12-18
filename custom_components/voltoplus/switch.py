@@ -9,7 +9,11 @@ from .const import DOMAIN
 from .entity import VoltoPlusEntity
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
     """Set up switch entities."""
     coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
     async_add_entities([VoltoPlusEnabledSwitch(coordinator, entry.entry_id)])
@@ -18,10 +22,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 class VoltoPlusEnabledSwitch(VoltoPlusEntity, SwitchEntity):
     """Enable or disable simulated output."""
 
+    _attr_translation_key = "enabled"
+
     def __init__(self, coordinator, entry_id: str) -> None:
         super().__init__(coordinator, entry_id)
         self._attr_unique_id = f"{entry_id}_enabled"
-        self._attr_name = "Simulation enabled"
 
     @property
     def is_on(self) -> bool:
