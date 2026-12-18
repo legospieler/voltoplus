@@ -1,1 +1,48 @@
-# voltoplus
+# VoltoPlus Simulator for Home Assistant
+
+A Home Assistant custom integration that emulates the HTTP values endpoint of a my-PV VoltoPlus for local SmartPV/Pelletronic integration testing.
+
+> **Protocol status:** This is an initial simulator implementation. The Loxone-facing VoltoPlus HTTP endpoint is known as `GET /api/v1/values`, with phase voltage/current and active power values. The exact request/response contract used by an ÖkoFEN Pelletronic has not yet been verified against a real device or packet capture. Treat this as a test target, not a confirmed drop-in replacement.
+
+## Features
+
+- Starts a small HTTP server as part of the integration lifecycle.
+- Binds directly to the HA host network (no separate Docker port mapping when HA uses host networking).
+- Default listener: `0.0.0.0:80`.
+- `GET /api/v1/values` returns simulated `U1`, `U2`, `U3`, `I1`, `I2`, `I3`, and `P`.
+- `GET /health` reports server status.
+- HA entities allow enabling/disabling the simulation and setting signed active power.
+- Energy counters are available as HA sensors; their exact VoltoPlus wire representation is intentionally not guessed.
+
+## Installation
+
+Copy `custom_components/voltoplus` into the HA configuration directory:
+
+```
+<HA config>/custom_components/voltoplus/
+```
+
+Restart Home Assistant, then add **VoltoPlus Simulator** under Settings → Devices & services → Add integration.
+
+## Network / port
+
+For Home Assistant running with Docker `network_mode: host`, no Docker `ports:` mapping is required. The integration opens TCP port 80 on the HA host itself.
+
+Port 80 must be free. Configure the listener address and port in the integration setup. Use `0.0.0.0` to accept connections from the LAN. Do not expose this unauthenticated simulator to the public internet.
+
+## Power convention in this simulator
+
+- Positive `P`: simulated export / feed-in.
+- Negative `P`: simulated grid import.
+- Phase current values are magnitudes in amperes, distributed evenly over three phases at nominal 230 V.
+- Voltage is nominally 230 V per phase.
+
+This sign convention is explicit for testing and must be checked against the actual VoltoPlus/Pelletronic interpretation.
+
+## Development
+
+Python code is formatted for Home Assistant's runtime. The server is stopped when the config entry is unloaded. If the port is occupied, setup fails clearly instead of silently running without the API.
+
+## License
+
+AGPL-3.0-only
