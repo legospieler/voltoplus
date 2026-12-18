@@ -22,11 +22,6 @@ from .http_server import VoltoPlusHttpServer
 _LOGGER = logging.getLogger(__name__)
 
 
-async def async_setup(hass: HomeAssistant, config: dict) -> bool:
-    """Set up the integration."""
-    return True
-
-
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up a configured simulator."""
     coordinator = VoltoPlusCoordinator(hass)
