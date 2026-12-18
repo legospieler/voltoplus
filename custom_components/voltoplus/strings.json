@@ -39,7 +39,8 @@
       "energy_export": {"name": "Energie Einspeisung"}
     },
     "number": {
-      "power_setpoint": {"name": "Simulierte Wirkleistung"}
+      "power_setpoint": {"name": "Sollleistung"},
+      "variation": {"name": "Leistungsschwankung"}
     },
     "switch": {
       "enabled": {"name": "Simulation aktiv"}
