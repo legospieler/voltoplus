@@ -1,0 +1,60 @@
+"""Simulation coordinator."""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timezone
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+
+from .const import DEFAULT_POWER_W, DEFAULT_VOLTAGE_V, DOMAIN, UPDATE_INTERVAL
+
+_LOGGER = logging.getLogger(__name__)
+
+
+class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
+    """Generate coherent three-phase values for the simulator."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.enabled = True
+        self.power_w = DEFAULT_POWER_W
+        self.voltage_v = DEFAULT_VOLTAGE_V
+        self.energy_import_kwh = 0.0
+        self.energy_export_kwh = 0.0
+        self._last_update: datetime | None = None
+        super().__init__(
+            hass, logger=_LOGGER, name=DOMAIN, update_interval=UPDATE_INTERVAL
+        )
+
+    async def _async_update_data(self) -> dict:
+        """Calculate current simulated measurements and energy totals."""
+        now = datetime.now(timezone.utc)
+        power = self.power_w if self.enabled else 0.0
+
+        if self._last_update is not None:
+            elapsed_hours = max(0.0, (now - self._last_update).total_seconds() / 3600)
+            if power < 0:
+                self.energy_import_kwh += abs(power) * elapsed_hours / 1000
+            elif power > 0:
+                self.energy_export_kwh += power * elapsed_hours / 1000
+        self._last_update = now
+
+        current = abs(power) / (3 * self.voltage_v) if self.voltage_v else 0.0
+        return {
+            "U1": self.voltage_v, "U2": self.voltage_v, "U3": self.voltage_v,
+            "I1": current, "I2": current, "I3": current, "P": power,
+            "energy_import_kwh": self.energy_import_kwh,
+            "energy_export_kwh": self.energy_export_kwh,
+            "enabled": self.enabled, "timestamp": now.isoformat(),
+        }
+
+    async def async_set_power(self, power_w: float) -> None:
+        """Set simulated signed active power."""
+        self.power_w = power_w
+        self.async_set_updated_data(await self._async_update_data())
+
+    async def async_set_enabled(self, enabled: bool) -> None:
+        """Enable or disable simulated measurements."""
+        self.enabled = enabled
+        self.async_set_updated_data(await self._async_update_data())
