@@ -1,5 +1,8 @@
 # VoltoPlus Simulator for Home Assistant
 
+![VoltoPlus Simulator](brand/icon.png)
+
+
 A Home Assistant custom integration that emulates the HTTP values endpoint of a my-PV VoltoPlus for local SmartPV/Pelletronic integration testing.
 
 > **Protocol status:** This is an initial simulator implementation. The Loxone-facing VoltoPlus HTTP endpoint is known as `GET /api/v1/values`, with phase voltage/current and active power values. The exact request/response contract used by an ÖkoFEN Pelletronic has not yet been verified against a real device or packet capture. Treat this as a test target, not a confirmed drop-in replacement.
@@ -19,7 +22,7 @@ A Home Assistant custom integration that emulates the HTTP values endpoint of a 
 
 ### HACS / Home Assistant Marketplace
 
-Once this repository is public, add `legospieler/voltoplus` as a custom repository in HACS (older Home Assistant versions) or the built-in Marketplace (Home Assistant 2026.11 and newer). Select the **Integration** category and install **VoltoPlus Simulator**. Restart Home Assistant, then add it under Settings → Devices & services → Add integration.
+Once this repository is public, add `legospieler/voltoplus` as a custom repository in HACS (older Home Assistant versions) or the built-in Marketplace (Home Assistant 2026.11 and newer). Select the **Integration** category and install **VoltoPlus Simulator**. Restart Home Assistant, then add it under Settings → Devices & services → Add integration. You can also use [this Home Assistant link](https://my.home-assistant.io/redirect/hacs_repository/?owner=legospieler&repository=voltoplus&category=integration) after the repository is public.
 
 ### Manual installation
 
