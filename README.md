@@ -17,6 +17,12 @@ A Home Assistant custom integration that emulates the HTTP values endpoint of a 
 
 ## Installation
 
+### HACS / Home Assistant Marketplace
+
+Once this repository is public, add `legospieler/voltoplus` as a custom repository in HACS (older Home Assistant versions) or the built-in Marketplace (Home Assistant 2026.11 and newer). Select the **Integration** category and install **VoltoPlus Simulator**. Restart Home Assistant, then add it under Settings → Devices & services → Add integration.
+
+### Manual installation
+
 Copy `custom_components/voltoplus` into the HA configuration directory:
 
 ```
