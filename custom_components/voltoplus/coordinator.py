@@ -23,6 +23,7 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
         self.energy_import_kwh = 0.0
         self.energy_export_kwh = 0.0
         self._last_update: datetime | None = None
+        self._last_power_w = 0.0
         super().__init__(
             hass, logger=_LOGGER, name=DOMAIN, update_interval=UPDATE_INTERVAL
         )
@@ -32,21 +33,33 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
         now = datetime.now(timezone.utc)
         power = self.power_w if self.enabled else 0.0
 
+        # Account for the interval using the previous output value. This avoids
+        # retroactively applying a newly selected setpoint to elapsed time.
         if self._last_update is not None:
-            elapsed_hours = max(0.0, (now - self._last_update).total_seconds() / 3600)
-            if power < 0:
-                self.energy_import_kwh += abs(power) * elapsed_hours / 1000
-            elif power > 0:
-                self.energy_export_kwh += power * elapsed_hours / 1000
+            elapsed_hours = max(
+                0.0, (now - self._last_update).total_seconds() / 3600
+            )
+            if self._last_power_w < 0:
+                self.energy_import_kwh += abs(self._last_power_w) * elapsed_hours / 1000
+            elif self._last_power_w > 0:
+                self.energy_export_kwh += self._last_power_w * elapsed_hours / 1000
+
         self._last_update = now
+        self._last_power_w = power
 
         current = abs(power) / (3 * self.voltage_v) if self.voltage_v else 0.0
         return {
-            "U1": self.voltage_v, "U2": self.voltage_v, "U3": self.voltage_v,
-            "I1": current, "I2": current, "I3": current, "P": power,
+            "U1": self.voltage_v,
+            "U2": self.voltage_v,
+            "U3": self.voltage_v,
+            "I1": current,
+            "I2": current,
+            "I3": current,
+            "P": power,
             "energy_import_kwh": self.energy_import_kwh,
             "energy_export_kwh": self.energy_export_kwh,
-            "enabled": self.enabled, "timestamp": now.isoformat(),
+            "enabled": self.enabled,
+            "timestamp": now.isoformat(),
         }
 
     async def async_set_power(self, power_w: float) -> None:
