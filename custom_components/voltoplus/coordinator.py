@@ -3,12 +3,19 @@
 from __future__ import annotations
 
 import logging
+import random
 from datetime import datetime, timezone
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .const import DEFAULT_POWER_W, DEFAULT_VOLTAGE_V, DOMAIN, UPDATE_INTERVAL
+from .const import (
+    DEFAULT_POWER_W,
+    DEFAULT_VARIATION_PERCENT,
+    DEFAULT_VOLTAGE_V,
+    DOMAIN,
+    UPDATE_INTERVAL,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -19,6 +26,7 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
     def __init__(self, hass: HomeAssistant) -> None:
         self.enabled = True
         self.power_w = DEFAULT_POWER_W
+        self.variation_percent = DEFAULT_VARIATION_PERCENT
         self.voltage_v = DEFAULT_VOLTAGE_V
         self.energy_import_kwh = 0.0
         self.energy_export_kwh = 0.0
@@ -31,10 +39,12 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
     async def _async_update_data(self) -> dict:
         """Calculate current simulated measurements and energy totals."""
         now = datetime.now(timezone.utc)
-        power = self.power_w if self.enabled else 0.0
+        factor = 1 + random.uniform(
+            -self.variation_percent / 100, self.variation_percent / 100
+        )
+        power = self.power_w * factor if self.enabled else 0.0
 
-        # Account for the interval using the previous output value. This avoids
-        # retroactively applying a newly selected setpoint to elapsed time.
+        # Account for the interval using the previous output value.
         if self._last_update is not None:
             elapsed_hours = max(
                 0.0, (now - self._last_update).total_seconds() / 3600
@@ -55,7 +65,7 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
             "I1": current,
             "I2": current,
             "I3": current,
-            "P": power,
+            "P": round(power, 1),
             "energy_import_kwh": self.energy_import_kwh,
             "energy_export_kwh": self.energy_export_kwh,
             "enabled": self.enabled,
@@ -65,6 +75,11 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
     async def async_set_power(self, power_w: float) -> None:
         """Set simulated signed active power."""
         self.power_w = power_w
+        self.async_set_updated_data(await self._async_update_data())
+
+    async def async_set_variation(self, variation_percent: float) -> None:
+        """Set the random variation in percent."""
+        self.variation_percent = variation_percent
         self.async_set_updated_data(await self._async_update_data())
 
     async def async_set_enabled(self, enabled: bool) -> None:
