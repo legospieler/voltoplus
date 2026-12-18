@@ -1,0 +1,10 @@
+{
+  "domain": "voltoplus",
+  "name": "VoltoPlus Simulator",
+  "codeowners": [],
+  "config_flow": true,
+  "documentation": "https://github.com/legospieler/voltoplus",
+  "iot_class": "local_push",
+  "integration_type": "hub",
+  "version": "0.1.0"
+}
