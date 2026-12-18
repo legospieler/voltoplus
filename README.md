@@ -11,7 +11,8 @@ A Home Assistant custom integration that emulates the HTTP values endpoint of a 
 - Default listener: `0.0.0.0:80`.
 - `GET /api/v1/values` returns simulated `U1`, `U2`, `U3`, `I1`, `I2`, `I3`, and `P`.
 - `GET /health` reports server status.
-- HA entities allow enabling/disabling the simulation and setting signed active power.
+- HA entities allow enabling/disabling the simulation, setting signed active power, and configuring random variation (0–20%).
+- Initial output defaults to 2.5 kW with ±5% variation, so the endpoint produces plausible changing values immediately after setup.
 - Energy counters are available as HA sensors; their exact VoltoPlus wire representation is intentionally not guessed.
 
 ## Installation
@@ -29,6 +30,16 @@ Restart Home Assistant, then add **VoltoPlus Simulator** under Settings → Devi
 For Home Assistant running with Docker `network_mode: host`, no Docker `ports:` mapping is required. The integration opens TCP port 80 on the HA host itself.
 
 Port 80 must be free. Configure the listener address and port in the integration setup. Use `0.0.0.0` to accept connections from the LAN. Do not expose this unauthenticated simulator to the public internet.
+
+## Quick test
+
+After adding the integration, query the endpoint from another LAN device:
+
+\`\`\`bash
+curl http://<HOME-ASSISTANT-IP>/api/v1/values
+\`\`\`
+
+The response contains the three phase voltages, three phase currents, and active power. The HA number controls change the simulated setpoint and variation while the endpoint remains available.
 
 ## Power convention in this simulator
 
