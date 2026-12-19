@@ -128,23 +128,6 @@ class VoltoPlusModbusServer:
         self._writers.clear()
         _LOGGER.info("VoltoPlus Modbus TCP listener stopped")
 
-    def _registers(self) -> dict[int, int]:
-        """Build the current Victron system grid-power register values."""
-        data = self.coordinator.data or {}
-        try:
-            # VoltoPlus P is positive for export; Victron grid registers are
-            # positive for import. Model the balanced three-phase system.
-            feed_in_w = float(data.get("P", 0.0))
-        except (TypeError, ValueError):
-            feed_in_w = 0.0
-        per_phase_grid_w = -feed_in_w / 3.0
-        value = _signed_register(per_phase_grid_w)
-        return {
-            GRID_REGISTER_START: value,
-            GRID_REGISTER_START + 1: value,
-            GRID_REGISTER_END: value,
-        }
-
     @classmethod
     def build_response(
         cls,
