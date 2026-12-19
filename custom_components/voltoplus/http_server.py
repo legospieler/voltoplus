@@ -16,13 +16,12 @@ from homeassistant.core import HomeAssistant
 
 from .const import API_HEALTH_PATH, API_VALUES_PATH
 
-API_ALL_PATH = "/all"
 
 _LOGGER = logging.getLogger(__name__)
 MAX_REQUEST_HISTORY = 100
 VISIBLE_REQUEST_HISTORY = 20
 MAX_DIAGNOSTIC_BODY_CHARS = 16000
-KNOWN_PATHS = {API_VALUES_PATH, API_HEALTH_PATH, API_ALL_PATH}
+KNOWN_PATHS = {API_VALUES_PATH, API_HEALTH_PATH}
 _SENSITIVE_KEY = re.compile(r"(authorization|token|password|secret|cookie|api[_-]?key|credential)", re.I)
 
 
@@ -146,7 +145,6 @@ class VoltoPlusHttpServer:
         """Start listening for incoming VoltoPlus requests."""
         app = web.Application(middlewares=[self._request_logger])
         app.router.add_get(API_VALUES_PATH, self._handle_values)
-        app.router.add_get(API_ALL_PATH, self._handle_values)
         app.router.add_get(API_HEALTH_PATH, self._handle_health)
         app.router.add_route("*", "/{tail:.*}", self._handle_unknown)
         self._runner = web.AppRunner(app, access_log=None)
