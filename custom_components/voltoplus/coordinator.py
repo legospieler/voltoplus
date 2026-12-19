@@ -1,4 +1,4 @@
-"""Coordinator for EVCC-driven VoltoPlus measurements."""
+""""Coordinator for EVCC-driven VoltoPlus measurements."""
 
 from __future__ import annotations
 
@@ -25,7 +25,8 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
     async def _async_update_data(self) -> dict:
         """Calculate the values exposed through the VoltoPlus HTTP API."""
         power = max(0.0, float(self.heater_target_power_w))
-        current = power / (3 * DEFAULT_VOLTAGE_V)
+        # Negative phase currents represent power being fed into the grid.
+        current = -power / (3 * DEFAULT_VOLTAGE_V)
 
         return {
             "U1": DEFAULT_VOLTAGE_V,
