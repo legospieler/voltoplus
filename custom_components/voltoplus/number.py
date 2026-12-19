@@ -1,7 +1,7 @@
 """Number platform."""
 
 from homeassistant.components.number import NumberEntity, NumberMode
-from homeassistant.const import PERCENTAGE, UnitOfPower
+from homeassistant.const import PERCENTAGE, UnitOfElectricCurrent, UnitOfElectricPotential, UnitOfPower
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -17,20 +17,31 @@ async def async_setup_entry(
 ) -> None:
     """Set up number entities."""
     coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
-    async_add_entities(
-        [
-            VoltoPlusPowerNumber(coordinator, entry.entry_id),
-            VoltoPlusVariationNumber(coordinator, entry.entry_id),
+    entities = [
+        VoltoPlusPowerNumber(coordinator, entry.entry_id),
+        VoltoPlusVariationNumber(coordinator, entry.entry_id),
+    ]
+    entities.extend(
+        VoltoPlusMeasurementNumber(coordinator, entry.entry_id, key, name, unit, minimum, maximum, step)
+        for key, name, unit, minimum, maximum, step in [
+            ("U1", "manual_voltage_l1", UnitOfElectricPotential.VOLT, 0, 300, 0.1),
+            ("U2", "manual_voltage_l2", UnitOfElectricPotential.VOLT, 0, 300, 0.1),
+            ("U3", "manual_voltage_l3", UnitOfElectricPotential.VOLT, 0, 300, 0.1),
+            ("I1", "manual_current_l1", UnitOfElectricCurrent.AMPERE, 0, 100, 0.01),
+            ("I2", "manual_current_l2", UnitOfElectricCurrent.AMPERE, 0, 100, 0.01),
+            ("I3", "manual_current_l3", UnitOfElectricCurrent.AMPERE, 0, 100, 0.01),
+            ("P", "manual_active_power", UnitOfPower.WATT, -30000, 30000, 1),
         ]
     )
+    async_add_entities(entities)
 
 
 class VoltoPlusPowerNumber(VoltoPlusEntity, NumberEntity):
     """Signed active power setpoint."""
 
-    _attr_native_min_value = -10000
-    _attr_native_max_value = 10000
-    _attr_native_step = 50
+    _attr_native_min_value = -30000
+    _attr_native_max_value = 30000
+    _attr_native_step = 1
     _attr_native_unit_of_measurement = UnitOfPower.WATT
     _attr_mode = NumberMode.BOX
     _attr_translation_key = "power_setpoint"
@@ -41,16 +52,14 @@ class VoltoPlusPowerNumber(VoltoPlusEntity, NumberEntity):
 
     @property
     def native_value(self):
-        """Return configured power."""
         return self.coordinator.power_w
 
     async def async_set_native_value(self, value: float) -> None:
-        """Update simulated power."""
         await self.coordinator.async_set_power(value)
 
 
 class VoltoPlusVariationNumber(VoltoPlusEntity, NumberEntity):
-    """Random variation around the configured power setpoint."""
+    """Random variation around the automatic power setpoint."""
 
     _attr_native_min_value = 0
     _attr_native_max_value = 20
@@ -65,9 +74,30 @@ class VoltoPlusVariationNumber(VoltoPlusEntity, NumberEntity):
 
     @property
     def native_value(self):
-        """Return configured variation."""
         return self.coordinator.variation_percent
 
     async def async_set_native_value(self, value: float) -> None:
-        """Update random variation."""
         await self.coordinator.async_set_variation(value)
+
+
+class VoltoPlusMeasurementNumber(VoltoPlusEntity, NumberEntity):
+    """Independent manual voltage, current, or active power value."""
+
+    _attr_mode = NumberMode.BOX
+
+    def __init__(self, coordinator, entry_id, key, translation_key, unit, minimum, maximum, step):
+        super().__init__(coordinator, entry_id)
+        self._key = key
+        self._attr_unique_id = f"{entry_id}_{translation_key}"
+        self._attr_translation_key = translation_key
+        self._attr_native_unit_of_measurement = unit
+        self._attr_native_min_value = minimum
+        self._attr_native_max_value = maximum
+        self._attr_native_step = step
+
+    @property
+    def native_value(self):
+        return self.coordinator.manual_values[self._key]
+
+    async def async_set_native_value(self, value: float) -> None:
+        await self.coordinator.async_set_measurement(self._key, value)

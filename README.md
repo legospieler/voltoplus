@@ -1,67 +1,57 @@
 # VoltoPlus Simulator for Home Assistant
 
-![VoltoPlus Simulator](brand/icon.png)
-
-
 A Home Assistant custom integration that emulates the HTTP values endpoint of a my-PV VoltoPlus for local SmartPV/Pelletronic integration testing.
 
-> **Protocol status:** This is an initial simulator implementation. The Loxone-facing VoltoPlus HTTP endpoint is known as `GET /api/v1/values`, with phase voltage/current and active power values. The exact request/response contract used by an ÖkoFEN Pelletronic has not yet been verified against a real device or packet capture. Treat this as a test target, not a confirmed drop-in replacement.
+> **Protocol status:** The exact request/response contract used by an ÖkoFEN Pelletronic is still being verified. This is a test target, not a confirmed drop-in replacement.
 
 ## Features
 
-- Starts a small HTTP server as part of the integration lifecycle.
-- Binds directly to the HA host network (no separate Docker port mapping when HA uses host networking).
-- Default listener: `0.0.0.0:80`.
-- `GET /api/v1/values` returns simulated `U1`, `U2`, `U3`, `I1`, `I2`, `I3`, and `P`.
+- Embedded HTTP server, default listener `0.0.0.0:80`.
+- `GET /api/v1/values` serves the simulated phase voltage/current and active power.
 - `GET /health` reports server status.
-- HA entities allow enabling/disabling the simulation, setting signed active power, and configuring random variation (0–20%).
-- Initial output defaults to 2.5 kW with ±5% variation, so the endpoint produces plausible changing values immediately after setup.
-- Energy counters are available as HA sensors; their exact VoltoPlus wire representation is intentionally not guessed.
+- Logs every incoming request, including method, path/query, selected non-sensitive headers, response status/size and duration.
+- Unknown paths and unsupported methods are recorded as warnings and receive JSON 404 responses.
+- The `HTTP-Anfragen` sensor exposes request totals and the latest 20 requests; up to 100 are kept in memory.
+- Automatic mode generates three-phase values from a signed power setpoint with configurable 0–20% variation.
+- Manual mode lets you set U1/U2/U3, I1/I2/I3 and P independently. No current or power value is derived from another manual value.
+- Manual measurements are available as Home Assistant number entities and are served immediately by the HTTP endpoint.
+- Energy counters are integrated from the active power value over time.
+
+## Manual measurement tests
+
+Turn on the **Manuelle Messwerte** switch. Then set the seven independent number entities:
+- Manuelle Spannung L1/L2/L3 (V)
+- Manueller Strom L1/L2/L3 (A)
+- Manuelle Wirkleistung (W)
+
+Changing one value does not automatically alter the others. This is intentional: it enables differential tests to determine whether the Pelletronic uses U, I, or P. For example, hold U and I constant and change only P, then observe the Pelletronic's `/all?` values. Return to automatic mode with the switch.
+
+The **Simulation aktiv** switch remains a separate master enable. When switched off, reported current and power are zero; voltage remains available.
 
 ## Installation
 
 ### HACS / Home Assistant Marketplace
 
-Once this repository is public, add `legospieler/voltoplus` as a custom repository in HACS (older Home Assistant versions) or the built-in Marketplace (Home Assistant 2026.11 and newer). Select the **Integration** category and install **VoltoPlus Simulator**. Restart Home Assistant, then add it under Settings → Devices & services → Add integration. You can also use [this Home Assistant link](https://my.home-assistant.io/redirect/hacs_repository/?owner=legospieler&repository=voltoplus&category=integration) after the repository is public.
+Add `legospieler/voltoplus` as a custom repository in HACS / Marketplace, select **Integration**, install **VoltoPlus Simulator**, restart Home Assistant, then add it under Settings → Devices & services → Add integration.
 
 ### Manual installation
 
-Copy `custom_components/voltoplus` into the HA configuration directory:
-
-```
-<HA config>/custom_components/voltoplus/
-```
-
-Restart Home Assistant, then add **VoltoPlus Simulator** under Settings → Devices & services → Add integration.
+Copy `custom_components/voltoplus` into `<HA config>/custom_components/voltoplus/`, restart Home Assistant, then add the integration.
 
 ## Network / port
 
-For Home Assistant running with Docker `network_mode: host`, no Docker `ports:` mapping is required. The integration opens TCP port 80 on the HA host itself.
+For Home Assistant running with Docker `network_mode: host`, no Docker ports mapping is required. TCP port 80 must be free. Use `0.0.0.0` to accept LAN connections. Do not expose this unauthenticated simulator to the public internet.
 
-Port 80 must be free. Configure the listener address and port in the integration setup. Use `0.0.0.0` to accept connections from the LAN. Do not expose this unauthenticated simulator to the public internet.
+## HTTP diagnostics
 
-## Quick test
+Inspect the attributes of the **HTTP-Anfragen** sensor. Authorization and cookie headers are deliberately not stored. Request logging shows which endpoints the Pelletronic requests, but not which individual fields it parses from a complete JSON response; that requires changing one response value at a time.
 
-After adding the integration, query the endpoint from another LAN device:
+## Power convention
 
-\`\`\`bash
-curl http://<HOME-ASSISTANT-IP>/api/v1/values
-\`\`\`
-
-The response contains the three phase voltages, three phase currents, and active power. The HA number controls change the simulated setpoint and variation while the endpoint remains available.
-
-## Power convention in this simulator
-
-- Positive `P`: simulated export / feed-in.
-- Negative `P`: simulated grid import.
-- Phase current values are magnitudes in amperes, distributed evenly over three phases at nominal 230 V.
-- Voltage is nominally 230 V per phase.
-
-This sign convention is explicit for testing and must be checked against the actual VoltoPlus/Pelletronic interpretation.
-
-## Development
-
-Python code is formatted for Home Assistant's runtime. The server is stopped when the config entry is unloaded. If the port is occupied, setup fails clearly instead of silently running without the API.
+- Positive P: simulated export/feed-in.
+- Negative P: simulated grid import.
+- In automatic mode, current is calculated evenly across three phases at nominal 230 V.
+- In manual mode, all U, I and P values are independent. The chosen sign convention must still be checked against the real VoltoPlus/Pelletronic interpretation.
 
 ## License
 
