@@ -170,7 +170,7 @@ def build_all_payload(data: dict) -> dict:
         "L_today_total": _power_item(0, "Gesamtleistung heute", "kWh", factor=0.0001),
         "L_today_in": _power_item(0, "Netzbezug heute", "kWh", factor=0.0001),
         "L_today_out": _power_item(0, "Netzeinspeisung heute", "kWh", factor=0.0001),
-        "L_powermeter_sensor": _power_item(687, "power2heat Abschalttemp.", "°C", factor=0.1, minimum=-32768, maximum=32767),
+        "L_powermeter_sensor": _power_item(0, "power2heat Abschalttemp.", "°C", factor=0.1, minimum=-32768, maximum=32767),
         "L_state": _power_item(
             4 if export_w else 2,
             "Status",
