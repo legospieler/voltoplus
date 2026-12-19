@@ -7,6 +7,8 @@ PLATFORMS = ["sensor", "number"]
 
 CONF_BIND_ADDRESS = "bind_address"
 CONF_PORT = "port"
+CONF_POWER2HEAT_POWER_ENTITY = "power2heat_power_entity"
+CONF_POWER_OFFSET_ENTITY = "power_offset_entity"
 
 DEFAULT_BIND_ADDRESS = "0.0.0.0"
 DEFAULT_PORT = 80
