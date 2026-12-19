@@ -7,7 +7,7 @@ from .const import DOMAIN
 
 
 class VoltoPlusEntity(CoordinatorEntity):
-    """Base entity for simulator entities."""
+    """Base entity for VoltoPlus measurements."""
 
     _attr_has_entity_name = True
 
@@ -15,7 +15,7 @@ class VoltoPlusEntity(CoordinatorEntity):
         super().__init__(coordinator)
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry_id)},
-            name="VoltoPlus Simulator",
-            manufacturer="my-PV (simulated)",
-            model="VoltoPlus HTTP simulator",
+            name="VoltoPlus",
+            manufacturer="my-PV (emulated)",
+            model="VoltoPlus API",
         )

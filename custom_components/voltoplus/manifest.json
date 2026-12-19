@@ -1,6 +1,6 @@
 {
   "domain": "voltoplus",
-  "name": "VoltoPlus Simulator",
+  "name": "VoltoPlus",
   "codeowners": ["@legospieler"],
   "config_flow": true,
   "documentation": "https://github.com/legospieler/voltoplus",

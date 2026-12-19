@@ -3,29 +3,25 @@
     "step": {
       "user": {
         "title": "VoltoPlus",
-        "description": "Konfiguriert den lokalen HTTP-Endpunkt und wählt die beiden ÖkoFEN-Sensoren für Power2Heat-Leistung und Leistungsoffset aus.",
+        "description": "Konfiguriert den lokalen HTTP-Endpunkt für die von EVCC vorgegebenen Heizstableistungen.",
         "data": {
           "bind_address": "Bind-Adresse",
-          "port": "HTTP-Port",
-          "heater_power_entity": "ÖkoFEN: tatsächliche Power2Heat-Leistung",
-          "heater_offset_entity": "ÖkoFEN: Leistungsoffset"
+          "port": "HTTP-Port"
         }
       }
     },
     "abort": {
-      "already_configured": "Der VoltoPlus-Simulator ist bereits eingerichtet."
+      "already_configured": "VoltoPlus ist bereits eingerichtet."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "HTTP-Listener und ÖkoFEN-Rückmeldungen",
-        "description": "Wähle die vorhandenen ÖkoFEN-Sensoren für tatsächliche Power2Heat-Leistung und Leistungsoffset aus.",
+        "title": "HTTP-Listener",
+        "description": "Bind-Adresse und HTTP-Port des lokalen VoltoPlus-Endpunkts.",
         "data": {
           "bind_address": "Bind-Adresse",
-          "port": "HTTP-Port",
-          "heater_power_entity": "ÖkoFEN: tatsächliche Power2Heat-Leistung",
-          "heater_offset_entity": "ÖkoFEN: Leistungsoffset"
+          "port": "HTTP-Port"
         }
       }
     }
@@ -52,61 +48,11 @@
       },
       "active_power": {
         "name": "Wirkleistung P"
-      },
-      "energy_import": {
-        "name": "Energiebezug fwdEn"
-      },
-      "energy_export": {
-        "name": "Energieeinspeisung rvsEn"
-      },
-      "heater_actual_power": {
-        "name": "ÖkoFEN Power2Heat-Leistung"
-      },
-      "heater_offset": {
-        "name": "ÖkoFEN Leistungsoffset"
-      },
-      "http_requests": {
-        "name": "HTTP-Anfragen"
       }
     },
     "number": {
-      "power_setpoint": {
-        "name": "Wirkleistung P – Sollwert"
-      },
       "heater_target_power": {
-        "name": "EVCC Heizstableistung – Sollwert"
-      },
-      "variation": {
-        "name": "Leistungsschwankung"
-      },
-      "manual_voltage_l1": {
-        "name": "Spannung U1 – manuell"
-      },
-      "manual_voltage_l2": {
-        "name": "Spannung U2 – manuell"
-      },
-      "manual_voltage_l3": {
-        "name": "Spannung U3 – manuell"
-      },
-      "manual_current_l1": {
-        "name": "Strom I1 – manuell"
-      },
-      "manual_current_l2": {
-        "name": "Strom I2 – manuell"
-      },
-      "manual_current_l3": {
-        "name": "Strom I3 – manuell"
-      },
-      "manual_active_power": {
-        "name": "Wirkleistung P – manuell"
-      }
-    },
-    "switch": {
-      "enabled": {
-        "name": "VoltoPlus-Ausgabe aktiv"
-      },
-      "manual_mode": {
-        "name": "Manuelle Messwerte"
+        "name": "Heizleistung EVCC Sollwert"
       }
     }
   }
