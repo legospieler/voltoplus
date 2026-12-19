@@ -90,11 +90,11 @@ Copy `custom_components/voltoplus` into `<HA config>/custom_components/voltoplus
 
 ## Network / port
 
-For Home Assistant running with Docker `network_mode: host`, no Docker ports mapping is required. TCP port 80 must be free. Use `0.0.0.0` to accept LAN connections. Do not expose this unauthenticated simulator to the public internet.
+For Home Assistant running with Docker `network_mode: host`, no Docker ports mapping is required. TCP ports 80 (HTTP) and 502 (passive Modbus diagnostics) must be available. The Modbus listener is diagnostic-only and sends no replies. Use `0.0.0.0` to accept LAN connections. Do not expose this unauthenticated simulator to the public internet.
 
-## HTTP diagnostics
+## HTTP and Modbus diagnostics
 
-Inspect `sensor.voltoplus_http_requests` in Developer Tools → States. Its attributes contain the last 20 HTTP transactions, including local timestamp, method, path, query/body parameters, response status and response content. The sensor updates as soon as a request arrives. The integration keeps at most 100 records in memory; history is cleared when the integration reloads or Home Assistant restarts. Sensitive fields are redacted and large bodies are truncated. This shows the full response sent to the Pelletronic, but cannot reveal which individual fields the Pelletronic chooses to parse.
+Inspect `sensor.voltoplus_http_requests` in Developer Tools → States. Its attributes contain the last 20 HTTP transactions, including local timestamp, method, path, query/body parameters, response status and response content. The sensor updates as soon as a request arrives. The integration keeps at most 100 records in memory; history is cleared when the integration reloads or Home Assistant restarts. Sensitive fields are redacted and large bodies are truncated. This shows the full response sent to the Pelletronic, but cannot reveal which individual fields the Pelletronic chooses to parse. The separate `sensor.voltoplus_modbus_requests` shows whether clients connect to TCP port 502 and, if they send Modbus TCP frames, their function codes and register addresses. No Modbus response is sent, so a client may time out; this listener is intended only to identify the protocol being attempted.
 
 ## Power convention
 
