@@ -7,6 +7,7 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import entity_registry as er
 
 from .const import (
     CONF_BIND_ADDRESS,
@@ -21,9 +22,43 @@ from .http_server import VoltoPlusHttpServer
 
 _LOGGER = logging.getLogger(__name__)
 
+# Entities belonging to the former manual simulator and mirrored feedback.
+# Remove these registry entries when upgrading so they do not remain unavailable.
+_OBSOLETE_ENTITY_KEYS = {
+    "energy_import",
+    "energy_export",
+    "heater_actual_power",
+    "heater_offset",
+    "http_requests",
+    "power_setpoint",
+    "variation",
+    "manual_voltage_l1",
+    "manual_voltage_l2",
+    "manual_voltage_l3",
+    "manual_current_l1",
+    "manual_current_l2",
+    "manual_current_l3",
+    "manual_active_power",
+    "enabled",
+    "manual_mode",
+}
+
+
+def _remove_obsolete_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Remove entity-registry entries no longer provided by this integration."""
+    registry = er.async_get(hass)
+    obsolete_unique_ids = {
+        f"{entry.entry_id}_{key}" for key in _OBSOLETE_ENTITY_KEYS
+    }
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if entity.unique_id in obsolete_unique_ids:
+            registry.async_remove(entity.entity_id)
+
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up the VoltoPlus HTTP endpoint and calculated measurements."""
+    _remove_obsolete_entities(hass, entry)
+
     coordinator = VoltoPlusCoordinator(hass)
     await coordinator.async_config_entry_first_refresh()
 
