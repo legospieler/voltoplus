@@ -12,9 +12,14 @@
   "options": {
     "step": {
       "init": {
-        "title": "HTTP-Listener",
-        "description": "Ändere Bind-Adresse und Port. Die Integration wird anschließend neu geladen.",
-        "data": {"bind_address": "Bind-Adresse", "port": "HTTP-Port"}
+        "title": "HTTP-Listener und ÖkoFEN-Rückmeldungen",
+        "description": "Wähle die vorhandenen ÖkoFEN-Sensoren für tatsächliche Power2Heat-Leistung und Leistungsoffset aus.",
+        "data": {
+          "bind_address": "Bind-Adresse",
+          "port": "HTTP-Port",
+          "heater_power_entity": "ÖkoFEN: tatsächliche Power2Heat-Leistung",
+          "heater_offset_entity": "ÖkoFEN: Leistungsoffset"
+        }
       }
     }
   },
@@ -26,13 +31,16 @@
       "current_l1": {"name": "Strom L1"},
       "current_l2": {"name": "Strom L2"},
       "current_l3": {"name": "Strom L3"},
-      "active_power": {"name": "Wirkleistung"},
+      "active_power": {"name": "Simulierte Wirkleistung"},
       "energy_import": {"name": "Energie Netzbezug"},
       "energy_export": {"name": "Energie Einspeisung"},
+      "heater_actual_power": {"name": "Heizstab: tatsächliche Leistung (ÖkoFEN)"},
+      "heater_offset": {"name": "Heizstab: Leistungsoffset (ÖkoFEN)"},
       "http_requests": {"name": "HTTP-Anfragen"}
     },
     "number": {
-      "power_setpoint": {"name": "Sollleistung (Automatik)"},
+      "power_setpoint": {"name": "Simulierte Netzleistung (Automatik)"},
+      "heater_target_power": {"name": "Heizstab: Sollleistung (EVCC)"},
       "variation": {"name": "Leistungsschwankung"},
       "manual_voltage_l1": {"name": "Manuelle Spannung L1"},
       "manual_voltage_l2": {"name": "Manuelle Spannung L2"},
