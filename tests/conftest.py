@@ -32,4 +32,5 @@ custom_components = sys.modules.setdefault(
 custom_components.__path__ = [str(ROOT / "custom_components")]
 component = types.ModuleType("custom_components.voltoplus")
 component.__path__ = [str(COMPONENT_PATH)]
+component.__package__ = "custom_components.voltoplus"
 sys.modules["custom_components.voltoplus"] = component
