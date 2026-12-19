@@ -84,6 +84,19 @@ The Fronius endpoints are additive and do not change the existing VoltoPlus resp
 
 The Pelletronic was observed requesting `GET /all`. This path now returns HTTP 200 with the same compact `json_values` JSON response, live coordinator data and headers as `GET /api/v1/values`. Both paths use the same handler and payload builder. Requests to `/all` are recorded as expected requests, not as unexpected 404s.
 
+## Protocol regression tests
+
+Run the protocol tests locally with:
+
+```bash
+python -m pip install pytest aiohttp
+python -m pytest -q
+```
+
+The GitHub Actions workflow `Protocol tests` runs the same suite on pushes and pull requests. The current golden tests check the VoltoPlus wire fields and scaling, Fronius PowerFlow sign conversion and discovery response shapes, and Modbus request decoding.
+
+**Victron status:** the Modbus TCP listener is still diagnostic-only. The Victron test deliberately verifies that a Unit-ID 100 read request for registers 820–822 is decoded and logged but receives no response. This is a regression test for the current state, not a passing Victron API compatibility test. A real Victron comparison becomes possible only after the Modbus register-response implementation is added.
+
 ## Installation
 
 ### HACS / Home Assistant Marketplace
