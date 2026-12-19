@@ -41,6 +41,7 @@ _OBSOLETE_ENTITY_KEYS = {
     "manual_active_power",
     "enabled",
     "manual_mode",
+    "heater_max_current",
 }
 
 
