@@ -90,7 +90,7 @@ def build_values_payload(data: dict, now: datetime | None = None) -> dict:
         {"id": "I3", "value": _wire_number(data.get("I3", 0.0), 1000)},
         {"id": "P", "value": _wire_number(data.get("P", 0.0))},
         {"id": "fwdEn", "value": "7456"},
-        {"id": "rvsEn", "value": "600"},
+        {"id": "rvsEn", "value": "651"},
         {"id": "AO1", "value": _wire_number(data.get("AO1", 0))},
         {"id": "AO2", "value": _wire_number(data.get("AO2", 0))},
         {"id": "my-PV1", "value": _wire_number(data.get("my-PV1", 0))},
