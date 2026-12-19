@@ -6,58 +6,22 @@ A Home Assistant custom integration that emulates the local HTTP values interfac
 
 ## EVCC heating device
 
-The integration exposes a watt-based target for EVCC. Use EVCC's `type: heatpump` device, not the Home Assistant wallbox template: the wallbox template writes amperes, while the heatpump device accepts a direct heating-power target in watts.
+The integration exposes the EVCC heater target as a current in amperes, matching the required `setMaxCurrent` field of EVCC's `template:homeassistant` charger.
 
 Relevant entities:
 
-- `number.voltoplus_heater_target_power`: requested heating power in W.
+- `number.voltoplus_heater_max_current`: requested three-phase heater current in A (0–13 A, 0.1 A steps).
 - `sensor.voltoplus_active_power`: calculated VoltoPlus active power in W.
 - `sensor.voltoplus_status`: `B` in standby, `C` while the selected ÖkoFEN Power2Heat feedback reports positive output.
 - `switch.voltoplus_heater_enable` and `binary_sensor.voltoplus_heater_enabled`: optional manual enable/disable control in Home Assistant.
 
-Example EVCC configuration (replace the host, token and entity IDs if HA assigned different ones):
+In EVCC's per-charger `template:homeassistant` configuration, set:
 
 ```yaml
-chargers:
-  - name: oekofen_heizstab
-    type: heatpump
-
-    # Read actual heating power from ÖkoFEN feedback (W)
-    power:
-      source: http
-      uri: http://homeassistant.local:8123/api/states/sensor.keller_pellematic_smart_pv_power2heat_pwr_out
-      auth:
-        type: bearer
-        token: HOME_ASSISTANT_LONG_LIVED_ACCESS_TOKEN
-      jq: .state | tonumber
-      timeout: 10s
-
-    # Write EVCC's power target directly in W to the HA number entity
-    setmaxpower:
-      source: http
-      uri: http://homeassistant.local:8123/api/services/number/set_value
-      method: POST
-      auth:
-        type: bearer
-        token: HOME_ASSISTANT_LONG_LIVED_ACCESS_TOKEN
-      headers:
-        - content-type: application/json
-      body: '{"entity_id":"number.voltoplus_heater_target_power","value":${setmaxpower:%d}}'
-
-    # Optional: read back the requested maximum power
-    getmaxpower:
-      source: http
-      uri: http://homeassistant.local:8123/api/states/number.voltoplus_heater_target_power
-      auth:
-        type: bearer
-        token: HOME_ASSISTANT_LONG_LIVED_ACCESS_TOKEN
-      jq: .state | tonumber
-      timeout: 10s
+setMaxCurrent: number.voltoplus_heater_max_current
 ```
 
-EVCC sends the target in watts; no ampere conversion is performed by the integration. A target of 0 W means off. For positive targets, the configured ÖkoFEN household-surplus offset is added by the coordinator. The offset is ignored at 0 W, so it cannot turn the heater on by itself. The phase currents exposed to the VoltoPlus API are calculated from the resulting power at nominal 230 V per phase and remain negative to represent feed-in.
-
-The Home Assistant bearer token is a long-lived access token created by a dedicated HA user. Keep it private and do not commit a real token to the repository.
+The current target is converted internally to three-phase power using 230 V per phase (690 W per ampere). For a positive target, the configured ÖkoFEN household-surplus offset is added to the resulting power. The offset is ignored at 0 A, so it cannot turn the heater on by itself. The phase currents exposed to the VoltoPlus API are calculated from the resulting power and remain negative to represent feed-in. The old watt-based target entity is removed.
 
 ## Features
 
@@ -69,7 +33,7 @@ The Home Assistant bearer token is a long-lived access token created by a dedica
 - The `sensor.voltoplus_http_requests` diagnostic sensor updates immediately and exposes the latest 20 records; up to 100 are kept in memory.
 - Sensitive parameter keys (tokens, passwords, authorization, cookies and API keys) are redacted; diagnostic bodies are capped at 16,000 characters.
 - Unknown paths and unsupported methods are recorded as warnings and receive JSON 404 responses.
-- EVCC-compatible watt-based heating power target and optional Home Assistant enable controls.
+- EVCC-compatible ampere-based heating current target and optional Home Assistant enable controls.
 - Balanced three-phase measurements are derived from the requested power and configured ÖkoFEN offset.
 
 ## Local API compatibility

@@ -40,7 +40,7 @@ _OBSOLETE_ENTITY_KEYS = {
     "manual_active_power",
     "enabled",
     "manual_mode",
-    "heater_max_current",
+    "heater_target_power",
 }
 
 
@@ -67,7 +67,7 @@ _ENTITY_ID_MIGRATIONS = {
     "http_requests": "sensor.voltoplus_http_requests",
     "heater_enabled": "binary_sensor.voltoplus_heater_enabled",
     "heater_enable": "switch.voltoplus_heater_enable",
-    "heater_target_power": "number.voltoplus_heater_target_power",
+    "heater_max_current": "number.voltoplus_heater_max_current",
 }
 
 
