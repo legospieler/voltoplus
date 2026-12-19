@@ -11,11 +11,19 @@ class VoltoPlusEntity(CoordinatorEntity):
 
     _attr_has_entity_name = True
 
-    def __init__(self, coordinator, entry_id: str) -> None:
+    def __init__(
+        self, coordinator, entry_id: str, suggested_object_id: str
+    ) -> None:
         super().__init__(coordinator)
+        self._suggested_object_id = suggested_object_id
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry_id)},
             name="VoltoPlus",
             manufacturer="my-PV (emulated)",
             model="VoltoPlus API",
         )
+
+    @property
+    def suggested_object_id(self) -> str:
+        """Return the stable entity ID object part independent of translations."""
+        return self._suggested_object_id
