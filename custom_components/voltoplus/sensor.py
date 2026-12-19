@@ -40,6 +40,8 @@ async def async_setup_entry(
         ("active_power", "P", UnitOfPower.WATT, SensorDeviceClass.POWER, None),
         ("energy_import", "energy_import_kwh", UnitOfEnergy.KILO_WATT_HOUR, SensorDeviceClass.ENERGY, SensorStateClass.TOTAL_INCREASING),
         ("energy_export", "energy_export_kwh", UnitOfEnergy.KILO_WATT_HOUR, SensorDeviceClass.ENERGY, SensorStateClass.TOTAL_INCREASING),
+        ("heater_actual_power", "heater_actual_power_w", UnitOfPower.WATT, SensorDeviceClass.POWER, None),
+        ("heater_offset", "heater_offset_w", UnitOfPower.WATT, SensorDeviceClass.POWER, None),
     ]
     entities = [
         VoltoPlusSensor(coordinator, entry.entry_id, *description)
@@ -50,7 +52,7 @@ async def async_setup_entry(
 
 
 class VoltoPlusSensor(VoltoPlusEntity, SensorEntity):
-    """A simulated measurement sensor."""
+    """A simulated or mirrored measurement sensor."""
 
     def __init__(
         self,
