@@ -2,12 +2,19 @@
   "config": {
     "step": {
       "user": {
-        "title": "VoltoPlus Simulator",
-        "description": "Startet einen lokalen HTTP-Endpunkt zur Simulation eines VoltoPlus.",
-        "data": {"bind_address": "Bind-Adresse", "port": "HTTP-Port"}
+        "title": "VoltoPlus",
+        "description": "Konfiguriert den lokalen HTTP-Endpunkt und wählt die beiden ÖkoFEN-Sensoren für Power2Heat-Leistung und Leistungsoffset aus.",
+        "data": {
+          "bind_address": "Bind-Adresse",
+          "port": "HTTP-Port",
+          "heater_power_entity": "ÖkoFEN: tatsächliche Power2Heat-Leistung",
+          "heater_offset_entity": "ÖkoFEN: Leistungsoffset"
+        }
       }
     },
-    "abort": {"already_configured": "Der VoltoPlus-Simulator ist bereits eingerichtet."}
+    "abort": {
+      "already_configured": "Der VoltoPlus-Simulator ist bereits eingerichtet."
+    }
   },
   "options": {
     "step": {
@@ -25,34 +32,82 @@
   },
   "entity": {
     "sensor": {
-      "voltage_l1": {"name": "Spannung L1"},
-      "voltage_l2": {"name": "Spannung L2"},
-      "voltage_l3": {"name": "Spannung L3"},
-      "current_l1": {"name": "Strom L1"},
-      "current_l2": {"name": "Strom L2"},
-      "current_l3": {"name": "Strom L3"},
-      "active_power": {"name": "Simulierte Wirkleistung"},
-      "energy_import": {"name": "Energie Netzbezug"},
-      "energy_export": {"name": "Energie Einspeisung"},
-      "heater_actual_power": {"name": "Heizstab: tatsächliche Leistung (ÖkoFEN)"},
-      "heater_offset": {"name": "Heizstab: Leistungsoffset (ÖkoFEN)"},
-      "http_requests": {"name": "HTTP-Anfragen"}
+      "voltage_l1": {
+        "name": "Spannung L1"
+      },
+      "voltage_l2": {
+        "name": "Spannung L2"
+      },
+      "voltage_l3": {
+        "name": "Spannung L3"
+      },
+      "current_l1": {
+        "name": "Strom L1"
+      },
+      "current_l2": {
+        "name": "Strom L2"
+      },
+      "current_l3": {
+        "name": "Strom L3"
+      },
+      "active_power": {
+        "name": "Simulierte Wirkleistung"
+      },
+      "energy_import": {
+        "name": "Energie Netzbezug"
+      },
+      "energy_export": {
+        "name": "Energie Einspeisung"
+      },
+      "heater_actual_power": {
+        "name": "Heizstab: tatsächliche Leistung (ÖkoFEN)"
+      },
+      "heater_offset": {
+        "name": "Heizstab: Leistungsoffset (ÖkoFEN)"
+      },
+      "http_requests": {
+        "name": "HTTP-Anfragen"
+      }
     },
     "number": {
-      "power_setpoint": {"name": "Simulierte Netzleistung (Automatik)"},
-      "heater_target_power": {"name": "Heizstab: Sollleistung (EVCC)"},
-      "variation": {"name": "Leistungsschwankung"},
-      "manual_voltage_l1": {"name": "Manuelle Spannung L1"},
-      "manual_voltage_l2": {"name": "Manuelle Spannung L2"},
-      "manual_voltage_l3": {"name": "Manuelle Spannung L3"},
-      "manual_current_l1": {"name": "Manueller Strom L1"},
-      "manual_current_l2": {"name": "Manueller Strom L2"},
-      "manual_current_l3": {"name": "Manueller Strom L3"},
-      "manual_active_power": {"name": "Manuelle Wirkleistung"}
+      "power_setpoint": {
+        "name": "Simulierte Netzleistung (Automatik)"
+      },
+      "heater_target_power": {
+        "name": "Heizstab: Sollleistung (EVCC)"
+      },
+      "variation": {
+        "name": "Leistungsschwankung"
+      },
+      "manual_voltage_l1": {
+        "name": "Manuelle Spannung L1"
+      },
+      "manual_voltage_l2": {
+        "name": "Manuelle Spannung L2"
+      },
+      "manual_voltage_l3": {
+        "name": "Manuelle Spannung L3"
+      },
+      "manual_current_l1": {
+        "name": "Manueller Strom L1"
+      },
+      "manual_current_l2": {
+        "name": "Manueller Strom L2"
+      },
+      "manual_current_l3": {
+        "name": "Manueller Strom L3"
+      },
+      "manual_active_power": {
+        "name": "Manuelle Wirkleistung"
+      }
     },
     "switch": {
-      "enabled": {"name": "Simulation aktiv"},
-      "manual_mode": {"name": "Manuelle Messwerte"}
+      "enabled": {
+        "name": "Simulation aktiv"
+      },
+      "manual_mode": {
+        "name": "Manuelle Messwerte"
+      }
     }
   }
 }
