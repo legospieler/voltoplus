@@ -1,4 +1,4 @@
-""""HTTP API server providing the local VoltoPlus values endpoint."""
+"""HTTP API server providing the local VoltoPlus values endpoint."""
 
 from __future__ import annotations
 
