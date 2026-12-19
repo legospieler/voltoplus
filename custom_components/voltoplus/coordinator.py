@@ -1,4 +1,4 @@
-""""Coordinator for EVCC-driven VoltoPlus measurements."""
+"""Coordinator for EVCC-driven VoltoPlus measurements."""
 
 from __future__ import annotations
 
@@ -87,4 +87,3 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
         """Update the power target written by EVCC."""
         self.heater_target_power_w = max(0.0, float(power_w))
         self.async_set_updated_data(await self._async_update_data())
-"
