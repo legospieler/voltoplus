@@ -78,16 +78,6 @@ def _wire_number(value: float | int, multiplier: int = 1) -> str:
     return str(int(round(float(value) * multiplier)))
 
 
-def _split_phase_power(total_power: float | int) -> tuple[int, int, int]:
-    """Split total active power into balanced integer phase values."""
-    total = int(round(float(total_power)))
-    sign = -1 if total < 0 else 1
-    quotient, remainder = divmod(abs(total), 3)
-    return tuple(
-        sign * (quotient + (1 if index < remainder else 0))
-        for index in range(3)
-    )
-
 
 def build_values_payload(data: dict, now: datetime | None = None) -> dict:
     """Build the observed VoltoPlus values response."""
@@ -100,27 +90,6 @@ def build_values_payload(data: dict, now: datetime | None = None) -> dict:
         {"id": "I2", "value": _wire_number(data.get("I2", 0.0), 1000)},
         {"id": "I3", "value": _wire_number(data.get("I3", 0.0), 1000)},
         {"id": "P", "value": _wire_number(data.get("P", 0.0))},
-        # ioBroker's VoltoPlus adapter also reads P1/P2/P3. The simulator
-        # models a balanced three-phase meter, so distribute total P across
-        # the phases while preserving the exact integer total.
-        *[
-            {"id": f"P{index + 1}", "value": str(phase_power)}
-            for index, phase_power in enumerate(_split_phase_power(data.get("P", 0.0)))
-        ],
-        {"id": "fwdEn", "value": "7456"},
-        {"id": "rvsEn", "value": "651"},
-        {"id": "AO1", "value": _wire_number(data.get("AO1", 0))},
-        {"id": "AO2", "value": _wire_number(data.get("AO2", 0))},
-        {"id": "my-PV1", "value": _wire_number(data.get("my-PV1", 0))},
-        {"id": "abl1", "value": _wire_number(data.get("abl1", 0))},
-        {"id": "DO1", "value": _wire_number(data.get("DO1", 0))},
-        {"id": "DO2", "value": _wire_number(data.get("DO2", 0))},
-        {"id": "LEDS", "value": _wire_number(data.get("LEDS", 1))},
-        {"id": "LEDP", "value": _wire_number(data.get("LEDP", 2))},
-        {"id": "date_time", "value": {
-            "year": now.year, "month": now.month, "day": now.day,
-            "hour": now.hour, "minute": now.minute, "second": now.second,
-        }},
     ]
     return {"json_values": values}
 
