@@ -27,7 +27,9 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up sensors."""
-    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
+    runtime = hass.data[DOMAIN][entry.entry_id]
+    coordinator = runtime["coordinator"]
+    server = runtime["server"]
     descriptions = [
         ("voltage_l1", "U1", UnitOfElectricPotential.VOLT, SensorDeviceClass.VOLTAGE, None),
         ("voltage_l2", "U2", UnitOfElectricPotential.VOLT, SensorDeviceClass.VOLTAGE, None),
@@ -39,10 +41,12 @@ async def async_setup_entry(
         ("energy_import", "energy_import_kwh", UnitOfEnergy.KILO_WATT_HOUR, SensorDeviceClass.ENERGY, SensorStateClass.TOTAL_INCREASING),
         ("energy_export", "energy_export_kwh", UnitOfEnergy.KILO_WATT_HOUR, SensorDeviceClass.ENERGY, SensorStateClass.TOTAL_INCREASING),
     ]
-    async_add_entities(
+    entities = [
         VoltoPlusSensor(coordinator, entry.entry_id, *description)
         for description in descriptions
-    )
+    ]
+    entities.append(VoltoPlusHttpDiagnosticsSensor(server, coordinator, entry.entry_id))
+    async_add_entities(entities)
 
 
 class VoltoPlusSensor(VoltoPlusEntity, SensorEntity):
@@ -70,3 +74,29 @@ class VoltoPlusSensor(VoltoPlusEntity, SensorEntity):
     def native_value(self):
         """Return the current measurement."""
         return self.coordinator.data.get(self._data_key)
+
+
+class VoltoPlusHttpDiagnosticsSensor(VoltoPlusEntity, SensorEntity):
+    """Expose incoming HTTP request diagnostics."""
+
+    def __init__(self, server, coordinator, entry_id: str) -> None:
+        super().__init__(coordinator, entry_id)
+        self.server = server
+        self._attr_unique_id = f"{entry_id}_http_requests"
+        self._attr_translation_key = "http_requests"
+        self._attr_icon = "mdi:lan-connect"
+
+    @property
+    def native_value(self) -> int:
+        """Return the total number of requests since this integration setup."""
+        return self.server.request_count
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        """Return recent requests and unexpected request counters."""
+        return {
+            "unerwartete_anfragen": self.server.unexpected_request_count,
+            "letzte_anfrage": self.server.last_request,
+            "letzte_unerwartete_anfrage": self.server.last_unexpected_request,
+            "letzte_20_anfragen": self.server.recent_requests,
+        }
