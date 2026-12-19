@@ -1,4 +1,4 @@
-""""Coordinator for EVCC-driven VoltoPlus measurements."""
+"""Coordinator for EVCC-driven VoltoPlus measurements."""
 
 from __future__ import annotations
 
