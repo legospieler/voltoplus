@@ -23,7 +23,16 @@ _LOGGER = logging.getLogger(__name__)
 class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
     """Generate automatic or independently configurable three-phase values."""
 
-    def __init__(self, hass: HomeAssistant) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        heater_power_entity_id: str | None = None,
+        heater_offset_entity_id: str | None = None,
+    ) -> None:
+        self.hass = hass
+        self.heater_power_entity_id = heater_power_entity_id
+        self.heater_offset_entity_id = heater_offset_entity_id
+        self.heater_target_power_w = 0.0
         self.enabled = True
         self.manual_mode = False
         self.power_w = DEFAULT_POWER_W
@@ -46,9 +55,25 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
             hass, logger=_LOGGER, name=DOMAIN, update_interval=UPDATE_INTERVAL
         )
 
+    def _read_source_power(self, entity_id: str | None) -> float | None:
+        """Read a power value directly from a configured Home Assistant entity."""
+        if not entity_id:
+            return None
+        state = self.hass.states.get(entity_id)
+        if state is None or state.state in ("unknown", "unavailable"):
+            return None
+        try:
+            return float(state.state)
+        except (TypeError, ValueError):
+            _LOGGER.warning("Invalid power value from %s: %s", entity_id, state.state)
+            return None
+
     async def _async_update_data(self) -> dict:
-        """Calculate current simulated measurements and energy totals."""
+        """Calculate simulated measurements and read live ÖkoFEN feedback."""
         now = datetime.now(timezone.utc)
+        heater_actual_power = self._read_source_power(self.heater_power_entity_id)
+        heater_offset = self._read_source_power(self.heater_offset_entity_id)
+
         if self.manual_mode:
             values = dict(self.manual_values)
             power = float(values["P"]) if self.enabled else 0.0
@@ -72,7 +97,6 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
                 "P": round(power, 1),
             }
 
-        # Integrate the previous power value over the elapsed interval.
         if self._last_update is not None:
             elapsed_hours = max(
                 0.0, (now - self._last_update).total_seconds() / 3600
@@ -88,6 +112,9 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
             **values,
             "energy_import_kwh": self.energy_import_kwh,
             "energy_export_kwh": self.energy_export_kwh,
+            "heater_target_power_w": self.heater_target_power_w,
+            "heater_actual_power_w": heater_actual_power,
+            "heater_offset_w": heater_offset,
             "enabled": self.enabled,
             "manual_mode": self.manual_mode,
             "timestamp": now.isoformat(),
@@ -101,6 +128,11 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
         """Set power setpoint, or manual active power in manual mode."""
         self.power_w = power_w
         self.manual_values["P"] = power_w
+        await self._async_publish()
+
+    async def async_set_heater_target_power(self, power_w: float) -> None:
+        """Store the heating power target written by EVCC."""
+        self.heater_target_power_w = power_w
         await self._async_publish()
 
     async def async_set_measurement(self, key: str, value: float) -> None:
