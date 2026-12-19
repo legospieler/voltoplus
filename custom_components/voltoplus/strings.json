@@ -36,7 +36,8 @@
       "current_l3": {"name": "Strom L3"},
       "active_power": {"name": "Wirkleistung"},
       "energy_import": {"name": "Energie Netzbezug"},
-      "energy_export": {"name": "Energie Einspeisung"}
+      "energy_export": {"name": "Energie Einspeisung"},
+      "http_requests": {"name": "HTTP-Anfragen"}
     },
     "number": {
       "power_setpoint": {"name": "Sollleistung"},
