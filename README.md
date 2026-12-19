@@ -4,6 +4,42 @@ A Home Assistant custom integration that emulates the local HTTP values interfac
 
 > **Protocol status:** The response envelope and fields are based on observed VoltoPlus devices. The only local measurement endpoint currently confirmed by the available device examples is `GET /api/v1/values`. Unknown requests are logged so additional firmware-specific endpoints can be identified from real traffic rather than guessed.
 
+## EVCC heating device
+
+The integration exposes the entities required by EVCC's Home Assistant charger template:
+
+- `sensor.voltoplus_heizstab_status`: `B` in standby, `C` while the selected ÖkoFEN Power2Heat feedback reports positive output.
+- `binary_sensor.voltoplus_heizstab_freigegeben`: whether the heater is enabled in the integration.
+- `switch.voltoplus_heizstab_freigabe`: enables or disables the heater output.
+- `number.voltoplus_maximaler_heizstrom_evcc`: EVCC current limit in amperes, with 0.1 A steps.
+- `number.voltoplus_heizleistung_evcc_sollwert`: direct power target in watts, retained for manual control.
+
+Example EVCC configuration:
+
+```yaml
+chargers:
+  - name: oekofen_heizstab
+    type: template
+    template: homeassistant
+    uri: http://homeassistant.local:8123
+    status: sensor.voltoplus_heizstab_status
+    enabled: binary_sensor.voltoplus_heizstab_freigegeben
+    enable: switch.voltoplus_heizstab_freigabe
+    setMaxCurrent: number.voltoplus_maximaler_heizstrom_evcc
+    milliamps:
+    power: sensor.voltoplus_wirkleistung_p
+    currentL1: sensor.voltoplus_strom_i1
+    currentL2: sensor.voltoplus_strom_i2
+    currentL3: sensor.voltoplus_strom_i3
+    voltageL1: sensor.voltoplus_spannung_u1
+    voltageL2: sensor.voltoplus_spannung_u2
+    voltageL3: sensor.voltoplus_spannung_u3
+    heating:
+    integrateddevice:
+```
+
+The current limit is converted to a balanced three-phase power target using 230 V per phase (`P = I × 3 × 230 V`). The configured ÖkoFEN household-surplus offset is added by the coordinator only while the requested target is above zero. Disabling the switch forces the reported VoltoPlus power and phase currents to zero without discarding EVCC's last current target. The status sensor follows the actual ÖkoFEN Power2Heat feedback, not merely the enable switch.
+
 ## Features
 
 - Embedded HTTP server, default listener `0.0.0.0:80`.
@@ -12,10 +48,8 @@ A Home Assistant custom integration that emulates the local HTTP values interfac
 - No-cache response headers and permissive CORS header matching observed device responses.
 - Logs every incoming request, including method, path/query, selected non-sensitive headers, response status/size and duration.
 - Unknown paths and unsupported methods are recorded as warnings and receive JSON 404 responses.
-- The `HTTP-Anfragen` sensor exposes request totals and the latest 20 requests; up to 100 are kept in memory.
-- Automatic mode generates three-phase values from a signed power setpoint with configurable 0–20% variation.
-- Manual mode lets you set U1/U2/U3, I1/I2/I3 and P independently. No current or power value is derived from another manual value.
-- Energy counters are integrated from active power over time and exported as the VoltoPlus forward/reverse energy fields.
+- EVCC-compatible Home Assistant heating-device entities with a current limit, enable switch, enabled feedback and B/C heating status.
+- Balanced three-phase measurements are derived from the EVCC current target and configured ÖkoFEN offset.
 
 ## Local API compatibility
 
@@ -57,17 +91,6 @@ Wire scaling used by the simulator:
 - Scalar `value` fields are strings; `date_time.value` is an object, as on the observed device.
 
 The simulator currently mirrors the field set observed on the user's VoltoPlus firmware. Some older public captures also contain per-phase active power fields `P1`, `P2`, and `P3`; they are not emitted by default because they were absent from the reference device response used for this implementation.
-
-## Manual measurement tests
-
-Turn on the **Manuelle Messwerte** switch. Then set the seven independent number entities:
-- Manuelle Spannung L1/L2/L3 (V)
-- Manueller Strom L1/L2/L3 (A)
-- Manuelle Wirkleistung (W)
-
-Changing one value does not automatically alter the others. This enables differential tests to determine whether the Pelletronic uses U, I, or P. For example, hold U and I constant and change only P, then observe the Pelletronic's `/all?` values. Return to automatic mode with the switch.
-
-The **Simulation aktiv** switch remains a separate master enable. When switched off, reported current and power are zero; voltage remains available.
 
 ## Installation
 
