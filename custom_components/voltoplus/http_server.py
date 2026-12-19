@@ -39,18 +39,35 @@ def _redact(value):
 
 
 def _decode_payload(raw: bytes, content_type: str | None):
-    """Decode a request or response body as JSON when possible, otherwise text."""
+    """Decode a response body as JSON when possible, otherwise bounded text."""
     if not raw:
         return None
     text = raw.decode("utf-8", errors="replace")
-    if len(text) > MAX_DIAGNOSTIC_BODY_CHARS:
-        text = text[:MAX_DIAGNOSTIC_BODY_CHARS] + "… [gekürzt]"
-    if content_type and ("json" in content_type.lower()):
+    if content_type and "json" in content_type.lower():
         try:
-            return _redact(json.loads(text))
+            decoded = _redact(json.loads(text))
+            serialized = json.dumps(decoded, ensure_ascii=False)
+            if len(serialized) > MAX_DIAGNOSTIC_BODY_CHARS:
+                return serialized[:MAX_DIAGNOSTIC_BODY_CHARS] + "… [gekürzt]"
+            return decoded
         except (json.JSONDecodeError, TypeError):
             pass
+    if len(text) > MAX_DIAGNOSTIC_BODY_CHARS:
+        return text[:MAX_DIAGNOSTIC_BODY_CHARS] + "… [gekürzt]"
     return text
+
+
+def _decode_request_body(raw: bytes, content_type: str | None):
+    """Decode JSON and form request bodies while redacting sensitive parameters."""
+    if content_type and "application/x-www-form-urlencoded" in content_type.lower():
+        return [
+            {
+                "name": key,
+                "value": "[REDACTED]" if _SENSITIVE_KEY.search(key) else value,
+            }
+            for key, value in parse_qsl(raw.decode("utf-8", errors="replace"), keep_blank_values=True)
+        ]
+    return _decode_payload(raw, content_type)
 
 
 def _wire_number(value: float | int, multiplier: int = 1) -> str:
@@ -158,7 +175,7 @@ class VoltoPlusHttpServer:
                 {"name": key, "value": "[REDACTED]" if _SENSITIVE_KEY.search(key) else value}
                 for key, value in parse_qsl(request.query_string, keep_blank_values=True)
             ],
-            "body": _decode_payload(request_body, request.headers.get("Content-Type")),
+            "body": _decode_request_body(request_body, request.headers.get("Content-Type")),
         }
         try:
             response = await handler(request)
