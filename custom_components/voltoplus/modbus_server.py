@@ -13,6 +13,8 @@ from .const import DEFAULT_MODBUS_PORT
 _LOGGER = logging.getLogger(__name__)
 MAX_HISTORY = 100
 VISIBLE_HISTORY = 20
+
+
 class VoltoPlusModbusServer:
     """Accept Modbus TCP connections and record frames without replying."""
 
