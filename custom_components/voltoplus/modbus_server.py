@@ -8,16 +8,15 @@ from collections import deque
 from datetime import datetime
 from typing import Callable
 
+from .const import DEFAULT_MODBUS_PORT
+
 _LOGGER = logging.getLogger(__name__)
 MAX_HISTORY = 100
 VISIBLE_HISTORY = 20
-MODBUS_TCP_PORT = 502
-
-
 class VoltoPlusModbusServer:
     """Accept Modbus TCP connections and record frames without replying."""
 
-    def __init__(self, bind_address: str, port: int = MODBUS_TCP_PORT) -> None:
+    def __init__(self, bind_address: str, port: int = DEFAULT_MODBUS_PORT) -> None:
         self.bind_address = bind_address
         self.port = port
         self._server: asyncio.AbstractServer | None = None
