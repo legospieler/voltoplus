@@ -59,7 +59,9 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
                 -self.variation_percent / 100, self.variation_percent / 100
             )
             power = self.power_w * factor if self.enabled else 0.0
-            current = abs(power) / (3 * self.voltage_v) if self.voltage_v else 0.0
+            # VoltoPlus current values carry the same sign as active power:
+            # negative means grid import, positive means feed-in.
+            current = power / (3 * self.voltage_v) if self.voltage_v else 0.0
             values = {
                 "U1": self.voltage_v,
                 "U2": self.voltage_v,

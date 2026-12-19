@@ -89,9 +89,9 @@ Inspect the attributes of the **HTTP-Anfragen** sensor. Authorization and cookie
 
 ## Power convention
 
-- Positive P: simulated export/feed-in.
-- Negative P: simulated grid import.
-- In automatic mode, current is calculated evenly across three phases at nominal 230 V.
+- Positive P and current: simulated export/feed-in.
+- Negative P and current: simulated grid import.
+- In automatic mode, current is calculated evenly across three phases at nominal 230 V, with the same sign as P.
 - In manual mode, all U, I and P values are independent. The chosen sign convention must still be checked against the real VoltoPlus/Pelletronic interpretation.
 
 ## License
