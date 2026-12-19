@@ -2,7 +2,7 @@
 
 A Home Assistant custom integration that emulates the local HTTP values interface of a my-PV VoltoPlus for SmartPV/Pelletronic integration testing.
 
-> **Protocol status:** `GET /api/v1/values` is based on observed VoltoPlus devices. `GET /all` is an alias that uses the exact same handler and compact, single-line UTF-8 JSON response. Compatibility with the ÖkoFEN Pelletronic still needs to be verified.
+> **Protocol status:** `GET /api/v1/values` is based on observed VoltoPlus devices. Unknown paths such as `/all` return an Apache-style HTML 404 page; the exact Apache version and original firmware error template have not been verified.
 
 ## EVCC heating device
 
@@ -34,7 +34,7 @@ The current target is converted internally to three-phase power using 230 V per 
 - The `sensor.voltoplus_http_requests` diagnostic sensor updates immediately and exposes the latest 20 records; up to 100 are kept in memory.
 - A passive Modbus TCP diagnostic listener also listens on port 502. `sensor.voltoplus_modbus_requests` shows connection attempts and received MBAP/PDU frames, including client IP, function code and register addresses. It deliberately sends no Modbus responses and does not change any registers. If port 502 cannot be bound, HTTP operation continues and the error is shown on the diagnostic sensor.
 - Sensitive parameter keys (tokens, passwords, authorization, cookies and API keys) are redacted; diagnostic bodies are capped at 16,000 characters.
-- Unknown paths and unsupported methods are recorded as warnings and receive JSON 404 responses.
+- Unknown paths and unsupported methods are recorded as warnings and receive an Apache-style HTML 404 response.
 - EVCC-compatible ampere-based heating current target and optional Home Assistant enable controls.
 - Balanced three-phase measurements are derived from the requested power and configured ÖkoFEN offset.
 
@@ -81,7 +81,7 @@ The simulator currently mirrors the field set observed on the user's VoltoPlus f
 
 ## ÖkoFEN `/all` endpoint
 
-The Pelletronic was observed requesting `GET /all` from the simulator. Both `/all` and `/api/v1/values` now use the same request handler and return byte-for-byte identical compact, single-line UTF-8 JSON. This deliberately tests whether formatting/line endings affect the older Pelletronic parser without changing the observed VoltoPlus payload schema. The response has no pretty-print linefeeds, and `Content-Length` is calculated from the actual encoded body. This is not yet proof that the Pelletronic accepts the payload: after installing it, inspect `sensor.voltoplus_http_requests` for `GET /all` with HTTP 200 and check whether further requests follow or the SmartPV display updates. If the device expects a different format, capture its documented or observed response requirements before changing the schema.
+The Pelletronic was observed requesting `GET /all`. This path is intentionally not implemented: it returns HTTP 404 with an Apache-style HTML error page (`Not Found`, the requested URL message, and an Apache server footer) instead of the simulator's JSON API error. The page imitates the familiar Apache error-page format without claiming a specific Apache version or distribution, which has not been verified against the original VoltoPlus firmware. The supported values endpoint remains `GET /api/v1/values`.
 
 ## Installation
 
