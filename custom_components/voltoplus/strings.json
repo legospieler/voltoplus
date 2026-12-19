@@ -2,49 +2,112 @@
   "config": {
     "step": {
       "user": {
-        "title": "VoltoPlus Simulator",
-        "description": "Startet einen lokalen HTTP-Endpunkt zur Simulation eines VoltoPlus.",
-        "data": {"bind_address": "Bind-Adresse", "port": "HTTP-Port"}
+        "title": "VoltoPlus",
+        "description": "Konfiguriert den lokalen HTTP-Endpunkt und wählt die beiden ÖkoFEN-Sensoren für Power2Heat-Leistung und Leistungsoffset aus.",
+        "data": {
+          "bind_address": "Bind-Adresse",
+          "port": "HTTP-Port",
+          "heater_power_entity": "ÖkoFEN: tatsächliche Power2Heat-Leistung",
+          "heater_offset_entity": "ÖkoFEN: Leistungsoffset"
+        }
       }
     },
-    "abort": {"already_configured": "Der VoltoPlus-Simulator ist bereits eingerichtet."}
+    "abort": {
+      "already_configured": "Der VoltoPlus-Simulator ist bereits eingerichtet."
+    }
   },
   "options": {
     "step": {
       "init": {
-        "title": "HTTP-Listener",
-        "description": "Ändere Bind-Adresse und Port. Die Integration wird anschließend neu geladen.",
-        "data": {"bind_address": "Bind-Adresse", "port": "HTTP-Port"}
+        "title": "HTTP-Listener und ÖkoFEN-Rückmeldungen",
+        "description": "Wähle die vorhandenen ÖkoFEN-Sensoren für tatsächliche Power2Heat-Leistung und Leistungsoffset aus.",
+        "data": {
+          "bind_address": "Bind-Adresse",
+          "port": "HTTP-Port",
+          "heater_power_entity": "ÖkoFEN: tatsächliche Power2Heat-Leistung",
+          "heater_offset_entity": "ÖkoFEN: Leistungsoffset"
+        }
       }
     }
   },
   "entity": {
     "sensor": {
-      "voltage_l1": {"name": "Spannung L1"},
-      "voltage_l2": {"name": "Spannung L2"},
-      "voltage_l3": {"name": "Spannung L3"},
-      "current_l1": {"name": "Strom L1"},
-      "current_l2": {"name": "Strom L2"},
-      "current_l3": {"name": "Strom L3"},
-      "active_power": {"name": "Wirkleistung"},
-      "energy_import": {"name": "Energie Netzbezug"},
-      "energy_export": {"name": "Energie Einspeisung"},
-      "http_requests": {"name": "HTTP-Anfragen"}
+      "voltage_l1": {
+        "name": "Spannung U1"
+      },
+      "voltage_l2": {
+        "name": "Spannung U2"
+      },
+      "voltage_l3": {
+        "name": "Spannung U3"
+      },
+      "current_l1": {
+        "name": "Strom I1"
+      },
+      "current_l2": {
+        "name": "Strom I2"
+      },
+      "current_l3": {
+        "name": "Strom I3"
+      },
+      "active_power": {
+        "name": "Wirkleistung P"
+      },
+      "energy_import": {
+        "name": "Energiebezug fwdEn"
+      },
+      "energy_export": {
+        "name": "Energieeinspeisung rvsEn"
+      },
+      "heater_actual_power": {
+        "name": "ÖkoFEN Power2Heat-Leistung"
+      },
+      "heater_offset": {
+        "name": "ÖkoFEN Leistungsoffset"
+      },
+      "http_requests": {
+        "name": "HTTP-Anfragen"
+      }
     },
     "number": {
-      "power_setpoint": {"name": "Sollleistung (Automatik)"},
-      "variation": {"name": "Leistungsschwankung"},
-      "manual_voltage_l1": {"name": "Manuelle Spannung L1"},
-      "manual_voltage_l2": {"name": "Manuelle Spannung L2"},
-      "manual_voltage_l3": {"name": "Manuelle Spannung L3"},
-      "manual_current_l1": {"name": "Manueller Strom L1"},
-      "manual_current_l2": {"name": "Manueller Strom L2"},
-      "manual_current_l3": {"name": "Manueller Strom L3"},
-      "manual_active_power": {"name": "Manuelle Wirkleistung"}
+      "power_setpoint": {
+        "name": "Wirkleistung P – Sollwert"
+      },
+      "heater_target_power": {
+        "name": "EVCC Heizstableistung – Sollwert"
+      },
+      "variation": {
+        "name": "Leistungsschwankung"
+      },
+      "manual_voltage_l1": {
+        "name": "Spannung U1 – manuell"
+      },
+      "manual_voltage_l2": {
+        "name": "Spannung U2 – manuell"
+      },
+      "manual_voltage_l3": {
+        "name": "Spannung U3 – manuell"
+      },
+      "manual_current_l1": {
+        "name": "Strom I1 – manuell"
+      },
+      "manual_current_l2": {
+        "name": "Strom I2 – manuell"
+      },
+      "manual_current_l3": {
+        "name": "Strom I3 – manuell"
+      },
+      "manual_active_power": {
+        "name": "Wirkleistung P – manuell"
+      }
     },
     "switch": {
-      "enabled": {"name": "Simulation aktiv"},
-      "manual_mode": {"name": "Manuelle Messwerte"}
+      "enabled": {
+        "name": "VoltoPlus-Ausgabe aktiv"
+      },
+      "manual_mode": {
+        "name": "Manuelle Messwerte"
+      }
     }
   }
 }

@@ -19,6 +19,7 @@ async def async_setup_entry(
     coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
     entities = [
         VoltoPlusPowerNumber(coordinator, entry.entry_id),
+        VoltoPlusHeaterTargetNumber(coordinator, entry.entry_id),
         VoltoPlusVariationNumber(coordinator, entry.entry_id),
     ]
     entities.extend(
@@ -37,7 +38,7 @@ async def async_setup_entry(
 
 
 class VoltoPlusPowerNumber(VoltoPlusEntity, NumberEntity):
-    """Signed active power setpoint."""
+    """Signed active power setpoint for the simulated grid meter."""
 
     _attr_native_min_value = -30000
     _attr_native_max_value = 30000
@@ -56,6 +57,28 @@ class VoltoPlusPowerNumber(VoltoPlusEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         await self.coordinator.async_set_power(value)
+
+
+class VoltoPlusHeaterTargetNumber(VoltoPlusEntity, NumberEntity):
+    """Heating power target written by EVCC."""
+
+    _attr_native_min_value = 0
+    _attr_native_max_value = 9000
+    _attr_native_step = 1
+    _attr_native_unit_of_measurement = UnitOfPower.WATT
+    _attr_mode = NumberMode.BOX
+    _attr_translation_key = "heater_target_power"
+
+    def __init__(self, coordinator, entry_id: str) -> None:
+        super().__init__(coordinator, entry_id)
+        self._attr_unique_id = f"{entry_id}_heater_target_power"
+
+    @property
+    def native_value(self):
+        return self.coordinator.heater_target_power_w
+
+    async def async_set_native_value(self, value: float) -> None:
+        await self.coordinator.async_set_heater_target_power(value)
 
 
 class VoltoPlusVariationNumber(VoltoPlusEntity, NumberEntity):
