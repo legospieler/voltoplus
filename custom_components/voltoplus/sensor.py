@@ -55,7 +55,7 @@ class VoltoPlusSensor(VoltoPlusEntity, SensorEntity):
         unit: str,
         device_class,
     ) -> None:
-        super().__init__(coordinator, entry_id)
+        super().__init__(coordinator, entry_id, f"voltoplus_{translation_key}")
         self._attr_unique_id = f"{entry_id}_{translation_key}"
         self._attr_translation_key = translation_key
         self._data_key = data_key
@@ -76,7 +76,7 @@ class VoltoPlusHeaterStatusSensor(VoltoPlusEntity, SensorEntity):
     _attr_translation_key = "heater_status"
 
     def __init__(self, coordinator, entry_id: str) -> None:
-        super().__init__(coordinator, entry_id)
+        super().__init__(coordinator, entry_id, "voltoplus_status")
         self._attr_unique_id = f"{entry_id}_heater_status"
 
     @property

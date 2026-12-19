@@ -6,39 +6,58 @@ A Home Assistant custom integration that emulates the local HTTP values interfac
 
 ## EVCC heating device
 
-The integration exposes the entities required by EVCC's Home Assistant charger template:
+The integration exposes a watt-based target for EVCC. Use EVCC's `type: heatpump` device, not the Home Assistant wallbox template: the wallbox template writes amperes, while the heatpump device accepts a direct heating-power target in watts.
 
-- `sensor.voltoplus_heizstab_status`: `B` in standby, `C` while the selected ÖkoFEN Power2Heat feedback reports positive output.
-- `binary_sensor.voltoplus_heizstab_freigegeben`: whether the heater is enabled in the integration.
-- `switch.voltoplus_heizstab_freigabe`: enables or disables the heater output.
-- `number.voltoplus_maximaler_heizstrom_evcc`: EVCC current limit in amperes, with 0.1 A steps.
-- `number.voltoplus_heizleistung_evcc_sollwert`: direct power target in watts, retained for manual control.
+Relevant entities:
 
-Example EVCC configuration:
+- `number.voltoplus_heater_target_power`: requested heating power in W.
+- `sensor.voltoplus_active_power`: calculated VoltoPlus active power in W.
+- `sensor.voltoplus_status`: `B` in standby, `C` while the selected ÖkoFEN Power2Heat feedback reports positive output.
+- `switch.voltoplus_heater_enable` and `binary_sensor.voltoplus_heater_enabled`: optional manual enable/disable control in Home Assistant.
+
+Example EVCC configuration (replace the host, token and entity IDs if HA assigned different ones):
 
 ```yaml
 chargers:
   - name: oekofen_heizstab
-    type: template
-    template: homeassistant
-    uri: http://homeassistant.local:8123
-    status: sensor.voltoplus_heizstab_status
-    enabled: binary_sensor.voltoplus_heizstab_freigegeben
-    enable: switch.voltoplus_heizstab_freigabe
-    setMaxCurrent: number.voltoplus_maximaler_heizstrom_evcc
-    milliamps:
-    power: sensor.voltoplus_wirkleistung_p
-    currentL1: sensor.voltoplus_strom_i1
-    currentL2: sensor.voltoplus_strom_i2
-    currentL3: sensor.voltoplus_strom_i3
-    voltageL1: sensor.voltoplus_spannung_u1
-    voltageL2: sensor.voltoplus_spannung_u2
-    voltageL3: sensor.voltoplus_spannung_u3
-    heating:
-    integrateddevice:
+    type: heatpump
+
+    # Read actual heating power from ÖkoFEN feedback (W)
+    power:
+      source: http
+      uri: http://homeassistant.local:8123/api/states/sensor.keller_pellematic_smart_pv_power2heat_pwr_out
+      auth:
+        type: bearer
+        token: HOME_ASSISTANT_LONG_LIVED_ACCESS_TOKEN
+      jq: .state | tonumber
+      timeout: 10s
+
+    # Write EVCC's power target directly in W to the HA number entity
+    setmaxpower:
+      source: http
+      uri: http://homeassistant.local:8123/api/services/number/set_value
+      method: POST
+      auth:
+        type: bearer
+        token: HOME_ASSISTANT_LONG_LIVED_ACCESS_TOKEN
+      headers:
+        - content-type: application/json
+      body: '{"entity_id":"number.voltoplus_heater_target_power","value":${setmaxpower:%d}}'
+
+    # Optional: read back the requested maximum power
+    getmaxpower:
+      source: http
+      uri: http://homeassistant.local:8123/api/states/number.voltoplus_heater_target_power
+      auth:
+        type: bearer
+        token: HOME_ASSISTANT_LONG_LIVED_ACCESS_TOKEN
+      jq: .state | tonumber
+      timeout: 10s
 ```
 
-The current limit is converted to a balanced three-phase power target using 230 V per phase (`P = I × 3 × 230 V`). The configured ÖkoFEN household-surplus offset is added by the coordinator only while the requested target is above zero. Disabling the switch forces the reported VoltoPlus power and phase currents to zero without discarding EVCC's last current target. The status sensor follows the actual ÖkoFEN Power2Heat feedback, not merely the enable switch.
+EVCC sends the target in watts; no ampere conversion is performed by the integration. A target of 0 W means off. For positive targets, the configured ÖkoFEN household-surplus offset is added by the coordinator. The offset is ignored at 0 W, so it cannot turn the heater on by itself. The phase currents exposed to the VoltoPlus API are calculated from the resulting power at nominal 230 V per phase and remain negative to represent feed-in.
+
+The Home Assistant bearer token is a long-lived access token created by a dedicated HA user. Keep it private and do not commit a real token to the repository.
 
 ## Features
 
@@ -48,8 +67,8 @@ The current limit is converted to a balanced three-phase power target using 230 
 - No-cache response headers and permissive CORS header matching observed device responses.
 - Logs every incoming request, including method, path/query, selected non-sensitive headers, response status/size and duration.
 - Unknown paths and unsupported methods are recorded as warnings and receive JSON 404 responses.
-- EVCC-compatible Home Assistant heating-device entities with a current limit, enable switch, enabled feedback and B/C heating status.
-- Balanced three-phase measurements are derived from the EVCC current target and configured ÖkoFEN offset.
+- EVCC-compatible watt-based heating power target and optional Home Assistant enable controls.
+- Balanced three-phase measurements are derived from the requested power and configured ÖkoFEN offset.
 
 ## Local API compatibility
 
@@ -61,9 +80,9 @@ The response follows the observed structure:
     {"id": "U1", "value": "23000"},
     {"id": "U2", "value": "23000"},
     {"id": "U3", "value": "23000"},
-    {"id": "I1", "value": "3623"},
-    {"id": "I2", "value": "3623"},
-    {"id": "I3", "value": "3623"},
+    {"id": "I1", "value": "-3623"},
+    {"id": "I2", "value": "-3623"},
+    {"id": "I3", "value": "-3623"},
     {"id": "P", "value": "2500"},
     {"id": "fwdEn", "value": "0"},
     {"id": "rvsEn", "value": "0"},
@@ -112,11 +131,11 @@ Inspect the attributes of the **HTTP-Anfragen** sensor. Authorization and cookie
 
 ## Power convention
 
-- Positive P: simulator's configured export/feed-in convention.
-- Negative P: simulator's configured grid-import convention.
-- Phase currents are emitted as magnitudes; the real device's current-direction semantics are not yet confirmed.
-- In automatic mode, current is calculated evenly across three phases at nominal 230 V, with the same sign as P.
-- In manual mode, all U, I and P values are independent. The chosen sign convention must still be checked against the real VoltoPlus/Pelletronic interpretation.
+- Positive P represents the configured export/feed-in convention used by the VoltoPlus simulator.
+- Negative P represents the configured grid-import convention.
+- Phase currents are negative to represent feed-in, independently of the positive active-power value P.
+- For an active heater target, the three phase currents are balanced and calculated from the resulting power at nominal 230 V per phase: I1 = I2 = I3 = -P / (3 × 230 V).
+- A zero-watt heater target produces zero power and zero phase currents; the configured household-surplus offset is ignored.
 
 ## License
 

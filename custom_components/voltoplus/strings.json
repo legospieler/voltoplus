@@ -48,8 +48,7 @@
       "heater_enable": {"name": "Heizstab Freigabe"}
     },
     "number": {
-      "heater_target_power": {"name": "Heizleistung EVCC Sollwert"},
-      "heater_max_current": {"name": "Maximaler Heizstrom EVCC"}
+      "heater_target_power": {"name": "Heizleistung EVCC Sollwert"}
     }
   }
 }

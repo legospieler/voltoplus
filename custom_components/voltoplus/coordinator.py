@@ -8,12 +8,7 @@ from datetime import datetime, timezone
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .const import (
-    DEFAULT_VOLTAGE_V,
-    DOMAIN,
-    HEATER_POWER_PER_AMP_W,
-    UPDATE_INTERVAL,
-)
+from .const import DEFAULT_VOLTAGE_V, DOMAIN, UPDATE_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -102,7 +97,7 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
         power = (
             target_power + self._get_power_offset() if target_power > 0.0 else 0.0
         )
-        current = 0.0 if power == 0.0 else -power / HEATER_POWER_PER_AMP_W
+        current = 0.0 if power == 0.0 else -power / (3 * DEFAULT_VOLTAGE_V)
 
         return {
             "U1": DEFAULT_VOLTAGE_V,
@@ -126,11 +121,6 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
         """Update the requested heater power in watts."""
         self.heater_target_power_w = max(0.0, float(power_w))
         await self._async_refresh_values()
-
-    async def async_set_heater_target_current(self, current_a: float) -> None:
-        """Convert EVCC's three-phase current limit to a power target."""
-        current = max(0.0, float(current_a))
-        await self.async_set_heater_target_power(current * HEATER_POWER_PER_AMP_W)
 
     async def async_set_heater_enabled(self, enabled: bool) -> None:
         """Enable or disable the heater output without losing the EVCC target."""

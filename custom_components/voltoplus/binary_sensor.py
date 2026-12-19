@@ -25,10 +25,10 @@ class VoltoPlusHeaterEnabledBinarySensor(VoltoPlusEntity, BinarySensorEntity):
     _attr_translation_key = "heater_enabled"
 
     def __init__(self, coordinator, entry_id: str) -> None:
-        super().__init__(coordinator, entry_id)
+        super().__init__(coordinator, entry_id, "voltoplus_heater_enabled")
         self._attr_unique_id = f"{entry_id}_heater_enabled"
 
     @property
     def is_on(self) -> bool:
-        """Return the current heater enable state."""
+        """Return whether the heater is enabled."""
         return self.coordinator.heater_enabled

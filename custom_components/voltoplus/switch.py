@@ -26,7 +26,7 @@ class VoltoPlusHeaterEnableSwitch(VoltoPlusEntity, SwitchEntity):
     _attr_icon = "mdi:heat-wave"
 
     def __init__(self, coordinator, entry_id: str) -> None:
-        super().__init__(coordinator, entry_id)
+        super().__init__(coordinator, entry_id, "voltoplus_heater_enable")
         self._attr_unique_id = f"{entry_id}_heater_enable"
 
     @property
