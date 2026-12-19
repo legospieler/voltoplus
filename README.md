@@ -26,7 +26,7 @@ The current target is converted internally to three-phase power using 230 V per 
 ## Features
 
 - Embedded HTTP server, default listener `0.0.0.0:80`.
-- `GET /api/v1/values` returns the VoltoPlus `json_values` array with the observed field IDs and wire types.
+- `GET /api/v1/values` returns a minimal VoltoPlus `json_values` array containing only U1–U3, I1–I3 and P.
 - `GET /all` and `GET /api/v1/values` use the same handler, payload builder and live coordinator data. Both return compact single-line JSON (no pretty-print linefeeds); HTTP `Content-Length` is calculated from the encoded response bytes.
 - `GET /health` is a simulator-only health check; it is not presented as a native VoltoPlus endpoint.
 - No-cache response headers and permissive CORS header matching observed device responses.
@@ -51,24 +51,7 @@ The response follows the observed structure:
     {"id": "I1", "value": "-3623"},
     {"id": "I2", "value": "-3623"},
     {"id": "I3", "value": "-3623"},
-    {"id": "P", "value": "2500"},
-    {"id": "P1", "value": "834"},
-    {"id": "P2", "value": "833"},
-    {"id": "P3", "value": "833"},
-    {"id": "fwdEn", "value": "0"},
-    {"id": "rvsEn", "value": "0"},
-    {"id": "AO1", "value": "0"},
-    {"id": "AO2", "value": "0"},
-    {"id": "my-PV1", "value": "0"},
-    {"id": "abl1", "value": "0"},
-    {"id": "DO1", "value": "0"},
-    {"id": "DO2", "value": "0"},
-    {"id": "LEDS", "value": "1"},
-    {"id": "LEDP", "value": "2"},
-    {"id": "date_time", "value": {
-      "year": 2026, "month": 12, "day": 19,
-      "hour": 12, "minute": 0, "second": 0
-    }}
+    {"id": "P", "value": "2500"}
   ]
 }
 ```
@@ -77,10 +60,9 @@ Wire scaling used by the simulator:
 - Voltage U1–U3: volts × 100 (for example 230.00 V → `"23000"`).
 - Current I1–I3: amperes × 1000 (for example 3.623 A → `"3623"`).
 - Active power P: integer watts as a string.
-- Energy fwdEn/rvsEn: 0.1-kWh counter ticks (kWh × 10).
-- Scalar `value` fields are strings; `date_time.value` is an object, as on the observed device.
+- All seven `value` fields are strings, matching the observed VoltoPlus wire format.
 
-The simulator includes `P1`, `P2`, and `P3` for compatibility with the public ioBroker VoltoPlus adapter, which reads these per-phase active-power fields in addition to `P`. Because the simulator models balanced three-phase power, the three integer phase values are derived from `P` and sum exactly to the total (including negative values). They are simulated values, not independently measured phase powers.
+For this compatibility test, all additional fields are deliberately omitted. The response contains only the three phase voltages, three phase currents and total active power.
 
 ## ÖkoFEN `/all` endpoint
 
