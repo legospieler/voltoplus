@@ -2,7 +2,7 @@
 
 A Home Assistant custom integration that emulates the local HTTP values interface of a my-PV VoltoPlus for SmartPV/Pelletronic integration testing.
 
-> **Protocol status:** The response envelope and fields are based on observed VoltoPlus devices. The only local measurement endpoint currently confirmed by the available device examples is `GET /api/v1/values`. Unknown requests are logged so additional firmware-specific endpoints can be identified from real traffic rather than guessed.
+> **Protocol status:** `GET /api/v1/values` is based on observed VoltoPlus devices. `GET /all` is currently an alias that returns the exact same JSON payload; whether this is sufficient for the ÖkoFEN Pelletronic remains to be verified.
 
 ## EVCC heating device
 
@@ -27,6 +27,7 @@ The current target is converted internally to three-phase power using 230 V per 
 
 - Embedded HTTP server, default listener `0.0.0.0:80`.
 - `GET /api/v1/values` returns the VoltoPlus `json_values` array with the observed field IDs and wire types.
+- `GET /all` returns the same `json_values` payload as `GET /api/v1/values`; both paths use the same payload builder and live coordinator data.
 - `GET /health` is a simulator-only health check; it is not presented as a native VoltoPlus endpoint.
 - No-cache response headers and permissive CORS header matching observed device responses.
 - Records every incoming request with timestamp, method, path, query/body parameters, response status and response body.
@@ -77,6 +78,10 @@ Wire scaling used by the simulator:
 - Scalar `value` fields are strings; `date_time.value` is an object, as on the observed device.
 
 The simulator currently mirrors the field set observed on the user's VoltoPlus firmware. Some older public captures also contain per-phase active power fields `P1`, `P2`, and `P3`; they are not emitted by default because they were absent from the reference device response used for this implementation.
+
+## ÖkoFEN `/all` endpoint
+
+The Pelletronic was observed requesting `GET /all` from the simulator. For the initial compatibility test, this path deliberately returns the exact same JSON payload as `GET /api/v1/values`. Both endpoints call the same payload builder and use the same live coordinator data. This avoids inventing an unverified ÖkoFEN-specific response structure. It is not yet proof that the Pelletronic accepts this payload: after installing it, inspect `sensor.voltoplus_http_requests` for `GET /all` with HTTP 200 and check whether further requests follow or the SmartPV display updates. If the device expects a different format, capture its documented or observed response requirements before changing the schema.
 
 ## Installation
 
