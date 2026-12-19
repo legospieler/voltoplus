@@ -146,7 +146,7 @@ class VoltoPlusHttpServer:
         """Start listening for incoming VoltoPlus requests."""
         app = web.Application(middlewares=[self._request_logger])
         app.router.add_get(API_VALUES_PATH, self._handle_values)
-        app.router.add_get(API_ALL_PATH, self._handle_all)
+        app.router.add_get(API_ALL_PATH, self._handle_values)
         app.router.add_get(API_HEALTH_PATH, self._handle_health)
         app.router.add_route("*", "/{tail:.*}", self._handle_unknown)
         self._runner = web.AppRunner(app, access_log=None)
@@ -246,23 +246,13 @@ class VoltoPlusHttpServer:
             listener()
 
     async def _handle_values(self, request: web.Request) -> web.Response:
-        """Return the VoltoPlus JSON envelope and field identifiers."""
+        """Return compact VoltoPlus JSON for both supported values paths."""
         payload = build_values_payload(self.coordinator.data or {})
-        return web.json_response(
-            payload,
-            headers={
-                "Cache-Control": "no-cache, no-store, must-revalidate",
-                "Pragma": "no-cache",
-                "Expires": "0",
-                "Access-Control-Allow-Origin": "*",
-            },
-        )
-
-    async def _handle_all(self, request: web.Request) -> web.Response:
-        """Return the same VoltoPlus values payload on the legacy /all path."""
-        payload = build_values_payload(self.coordinator.data or {})
-        return web.json_response(
-            payload,
+        body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        return web.Response(
+            body=body,
+            content_type="application/json",
+            charset="utf-8",
             headers={
                 "Cache-Control": "no-cache, no-store, must-revalidate",
                 "Pragma": "no-cache",
