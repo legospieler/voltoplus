@@ -8,7 +8,13 @@ from datetime import datetime, timezone
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .const import DEFAULT_VOLTAGE_V, DOMAIN, UPDATE_INTERVAL
+from .const import (
+    DEFAULT_HEATER_MAX_CURRENT_A,
+    DEFAULT_VOLTAGE_V,
+    DOMAIN,
+    HEATER_POWER_PER_AMP_W,
+    UPDATE_INTERVAL,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -22,7 +28,7 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
         power_offset_entity_id: str | None = None,
         power2heat_power_entity_id: str | None = None,
     ) -> None:
-        self.heater_target_power_w = 0.0
+        self.heater_target_current_a = 0.0
         self.heater_enabled = True
         self.power_offset_entity_id = power_offset_entity_id
         self.power2heat_power_entity_id = power2heat_power_entity_id
@@ -62,8 +68,6 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
             )
             return 0.0
 
-        # An offset represents surplus reserved for the household; it cannot
-        # reduce the requested heater power.
         return max(0.0, offset)
 
     def _is_heating(self) -> bool:
@@ -87,17 +91,19 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
 
     async def _async_update_data(self) -> dict:
         """Calculate the values exposed through the VoltoPlus HTTP API."""
-        target_power = (
-            max(0.0, float(self.heater_target_power_w))
+        target_current = (
+            min(
+                DEFAULT_HEATER_MAX_CURRENT_A,
+                max(0.0, float(self.heater_target_current_a)),
+            )
             if self.heater_enabled
             else 0.0
         )
-        # A zero EVCC target or a disabled heater always means off; an offset
-        # must never create power by itself.
+        target_power = target_current * HEATER_POWER_PER_AMP_W
         power = (
-            target_power + self._get_power_offset() if target_power > 0.0 else 0.0
+            target_power + self._get_power_offset() if target_current > 0.0 else 0.0
         )
-        current = 0.0 if power == 0.0 else -power / (3 * DEFAULT_VOLTAGE_V)
+        current = 0.0 if power == 0.0 else -power / HEATER_POWER_PER_AMP_W
 
         return {
             "U1": DEFAULT_VOLTAGE_V,
@@ -117,9 +123,11 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
         """Recalculate measurements and notify all entities."""
         self.async_set_updated_data(await self._async_update_data())
 
-    async def async_set_heater_target_power(self, power_w: float) -> None:
-        """Update the requested heater power in watts."""
-        self.heater_target_power_w = max(0.0, float(power_w))
+    async def async_set_heater_target_current(self, current_a: float) -> None:
+        """Update EVCC's requested three-phase current."""
+        self.heater_target_current_a = min(
+            DEFAULT_HEATER_MAX_CURRENT_A, max(0.0, float(current_a))
+        )
         await self._async_refresh_values()
 
     async def async_set_heater_enabled(self, enabled: bool) -> None:
