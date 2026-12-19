@@ -273,13 +273,13 @@ class VoltoPlusHttpServer:
         host = html.escape(request.host)
         path = html.escape(request.path)
         body = (
-            '<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">\\n'
-            "<html><head>\\n<title>404 Not Found</title>\\n</head><body>\\n"
-            "<h1>Not Found</h1>\\n"
-            f"<p>The requested URL {path} was not found on this server.</p>\\n"
-            "<hr>\\n"
-            f"<address>Apache Server at {host} Port {self.port}</address>\\n"
-            "</body></html>\\n"
+            '<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">\n'
+            "<html><head>\n<title>404 Not Found</title>\n</head><body>\n"
+            "<h1>Not Found</h1>\n"
+            f"<p>The requested URL {path} was not found on this server.</p>\n"
+            "<hr>\n"
+            f"<address>Apache Server at {host} Port {self.port}</address>\n"
+            "</body></html>\n"
         )
         return web.Response(
             text=body,
