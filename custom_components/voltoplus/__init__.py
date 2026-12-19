@@ -56,9 +56,46 @@ def _remove_obsolete_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
             registry.async_remove(entity.entity_id)
 
 
+_ENTITY_ID_MIGRATIONS = {
+    "heater_status": "sensor.voltoplus_status",
+    "voltage_l1": "sensor.voltoplus_voltage_l1",
+    "voltage_l2": "sensor.voltoplus_voltage_l2",
+    "voltage_l3": "sensor.voltoplus_voltage_l3",
+    "current_l1": "sensor.voltoplus_current_l1",
+    "current_l2": "sensor.voltoplus_current_l2",
+    "current_l3": "sensor.voltoplus_current_l3",
+    "active_power": "sensor.voltoplus_active_power",
+    "heater_enabled": "binary_sensor.voltoplus_heater_enabled",
+    "heater_enable": "switch.voltoplus_heater_enable",
+    "heater_target_power": "number.voltoplus_heater_target_power",
+}
+
+
+def _migrate_entity_ids(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Move existing entities to the stable IDs provided by this integration."""
+    registry = er.async_get(hass)
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        suffix = entity.unique_id.removeprefix(f"{entry.entry_id}_")
+        new_entity_id = _ENTITY_ID_MIGRATIONS.get(suffix)
+        if not new_entity_id or entity.entity_id == new_entity_id:
+            continue
+
+        existing = registry.async_get(new_entity_id)
+        if existing is not None and existing.id != entity.id:
+            _LOGGER.warning(
+                "Cannot rename %s to %s: the target entity ID is already in use",
+                entity.entity_id,
+                new_entity_id,
+            )
+            continue
+
+        registry.async_update_entity(entity.entity_id, new_entity_id=new_entity_id)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up the VoltoPlus HTTP endpoint and calculated measurements."""
     _remove_obsolete_entities(hass, entry)
+    _migrate_entity_ids(hass, entry)
 
     power_offset_entity_id = entry.options.get(
         CONF_POWER_OFFSET_ENTITY,
