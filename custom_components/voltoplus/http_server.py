@@ -248,7 +248,9 @@ class VoltoPlusHttpServer:
     async def _handle_values(self, request: web.Request) -> web.Response:
         """Return compact VoltoPlus JSON for both supported values paths."""
         payload = build_values_payload(self.coordinator.data or {})
-        body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        body = json.dumps(
+            payload, ensure_ascii=False, separators=(",", ":")
+        ).encode("utf-8")
         return web.Response(
             body=body,
             content_type="application/json",
