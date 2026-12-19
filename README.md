@@ -80,9 +80,9 @@ The response follows the observed structure:
     {"id": "U1", "value": "23000"},
     {"id": "U2", "value": "23000"},
     {"id": "U3", "value": "23000"},
-    {"id": "I1", "value": "3623"},
-    {"id": "I2", "value": "3623"},
-    {"id": "I3", "value": "3623"},
+    {"id": "I1", "value": "-3623"},
+    {"id": "I2", "value": "-3623"},
+    {"id": "I3", "value": "-3623"},
     {"id": "P", "value": "2500"},
     {"id": "fwdEn", "value": "0"},
     {"id": "rvsEn", "value": "0"},
@@ -131,11 +131,11 @@ Inspect the attributes of the **HTTP-Anfragen** sensor. Authorization and cookie
 
 ## Power convention
 
-- Positive P: simulator's configured export/feed-in convention.
-- Negative P: simulator's configured grid-import convention.
-- Phase currents are emitted as magnitudes; the real device's current-direction semantics are not yet confirmed.
-- In automatic mode, current is calculated evenly across three phases at nominal 230 V, with the same sign as P.
-- In manual mode, all U, I and P values are independent. The chosen sign convention must still be checked against the real VoltoPlus/Pelletronic interpretation.
+- Positive P represents the configured export/feed-in convention used by the VoltoPlus simulator.
+- Negative P represents the configured grid-import convention.
+- Phase currents are negative to represent feed-in, independently of the positive active-power value P.
+- For an active heater target, the three phase currents are balanced and calculated from the resulting power at nominal 230 V per phase: I1 = I2 = I3 = -P / (3 × 230 V).
+- A zero-watt heater target produces zero power and zero phase currents; the configured household-surplus offset is ignored.
 
 ## License
 
