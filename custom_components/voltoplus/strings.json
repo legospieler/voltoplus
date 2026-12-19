@@ -4,25 +4,17 @@
       "user": {
         "title": "VoltoPlus Simulator",
         "description": "Startet einen lokalen HTTP-Endpunkt zur Simulation eines VoltoPlus.",
-        "data": {
-          "bind_address": "Bind-Adresse",
-          "port": "HTTP-Port"
-        }
+        "data": {"bind_address": "Bind-Adresse", "port": "HTTP-Port"}
       }
     },
-    "abort": {
-      "already_configured": "Der VoltoPlus-Simulator ist bereits eingerichtet."
-    }
+    "abort": {"already_configured": "Der VoltoPlus-Simulator ist bereits eingerichtet."}
   },
   "options": {
     "step": {
       "init": {
         "title": "HTTP-Listener",
         "description": "Ändere Bind-Adresse und Port. Die Integration wird anschließend neu geladen.",
-        "data": {
-          "bind_address": "Bind-Adresse",
-          "port": "HTTP-Port"
-        }
+        "data": {"bind_address": "Bind-Adresse", "port": "HTTP-Port"}
       }
     }
   },
@@ -40,11 +32,19 @@
       "http_requests": {"name": "HTTP-Anfragen"}
     },
     "number": {
-      "power_setpoint": {"name": "Sollleistung"},
-      "variation": {"name": "Leistungsschwankung"}
+      "power_setpoint": {"name": "Sollleistung (Automatik)"},
+      "variation": {"name": "Leistungsschwankung"},
+      "manual_voltage_l1": {"name": "Manuelle Spannung L1"},
+      "manual_voltage_l2": {"name": "Manuelle Spannung L2"},
+      "manual_voltage_l3": {"name": "Manuelle Spannung L3"},
+      "manual_current_l1": {"name": "Manueller Strom L1"},
+      "manual_current_l2": {"name": "Manueller Strom L2"},
+      "manual_current_l3": {"name": "Manueller Strom L3"},
+      "manual_active_power": {"name": "Manuelle Wirkleistung"}
     },
     "switch": {
-      "enabled": {"name": "Simulation aktiv"}
+      "enabled": {"name": "Simulation aktiv"},
+      "manual_mode": {"name": "Manuelle Messwerte"}
     }
   }
 }
