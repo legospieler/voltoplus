@@ -1,7 +1,7 @@
 """Number platform."""
 
 from homeassistant.components.number import NumberEntity, NumberMode
-from homeassistant.const import UnitOfPower
+from homeassistant.const import UnitOfElectricCurrent, UnitOfPower
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -59,7 +59,7 @@ class VoltoPlusHeaterMaxCurrentNumber(VoltoPlusEntity, NumberEntity):
     _attr_native_min_value = 0
     _attr_native_max_value = DEFAULT_HEATER_MAX_CURRENT_A
     _attr_native_step = 0.1
-    _attr_native_unit_of_measurement = "A"
+    _attr_native_unit_of_measurement = UnitOfElectricCurrent.AMPERE
     _attr_mode = NumberMode.BOX
     _attr_translation_key = "heater_max_current"
 
