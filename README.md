@@ -10,10 +10,10 @@ The integration exposes a watt-based target for EVCC. Use EVCC's `type: heatpump
 
 Relevant entities:
 
-- `number.voltoplus_heizleistung_evcc_sollwert`: requested heating power in W.
-- `sensor.voltoplus_wirkleistung_p`: calculated VoltoPlus active power in W.
-- `sensor.voltoplus_heizstab_status`: `B` in standby, `C` while the selected ÖkoFEN Power2Heat feedback reports positive output.
-- `switch.voltoplus_heizstab_freigabe` and `binary_sensor.voltoplus_heizstab_freigegeben`: optional manual enable/disable control in Home Assistant.
+- `number.voltoplus_heater_target_power`: requested heating power in W.
+- `sensor.voltoplus_active_power`: calculated VoltoPlus active power in W.
+- `sensor.voltoplus_status`: `B` in standby, `C` while the selected ÖkoFEN Power2Heat feedback reports positive output.
+- `switch.voltoplus_heater_enable` and `binary_sensor.voltoplus_heater_enabled`: optional manual enable/disable control in Home Assistant.
 
 Example EVCC configuration (replace the host, token and entity IDs if HA assigned different ones):
 
@@ -42,12 +42,12 @@ chargers:
         token: HOME_ASSISTANT_LONG_LIVED_ACCESS_TOKEN
       headers:
         - content-type: application/json
-      body: '{"entity_id":"number.voltoplus_heizleistung_evcc_sollwert","value":${setmaxpower:%d}}'
+      body: '{"entity_id":"number.voltoplus_heater_target_power","value":${setmaxpower:%d}}'
 
     # Optional: read back the requested maximum power
     getmaxpower:
       source: http
-      uri: http://homeassistant.local:8123/api/states/number.voltoplus_heizleistung_evcc_sollwert
+      uri: http://homeassistant.local:8123/api/states/number.voltoplus_heater_target_power
       auth:
         type: bearer
         token: HOME_ASSISTANT_LONG_LIVED_ACCESS_TOKEN
