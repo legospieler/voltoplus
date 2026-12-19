@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import re
 import time
 from collections import deque
 from datetime import datetime
+from typing import Callable
+from urllib.parse import parse_qsl
 
 from aiohttp import web
 from homeassistant.core import HomeAssistant
@@ -15,7 +19,55 @@ from .const import API_HEALTH_PATH, API_VALUES_PATH
 _LOGGER = logging.getLogger(__name__)
 MAX_REQUEST_HISTORY = 100
 VISIBLE_REQUEST_HISTORY = 20
+MAX_DIAGNOSTIC_BODY_CHARS = 16000
 KNOWN_PATHS = {API_VALUES_PATH, API_HEALTH_PATH}
+_SENSITIVE_KEY = re.compile(r"(authorization|token|password|secret|cookie|api[_-]?key|credential)", re.I)
+
+
+def _redact(value):
+    """Mask sensitive values recursively before retaining diagnostic data."""
+    if isinstance(value, dict):
+        return {
+            str(key): ("[REDACTED]" if _SENSITIVE_KEY.search(str(key)) else _redact(item))
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_redact(item) for item in value]
+    if isinstance(value, str) and len(value) > MAX_DIAGNOSTIC_BODY_CHARS:
+        return value[:MAX_DIAGNOSTIC_BODY_CHARS] + "… [gekürzt]"
+    return value
+
+
+def _decode_payload(raw: bytes, content_type: str | None):
+    """Decode a response body as JSON when possible, otherwise bounded text."""
+    if not raw:
+        return None
+    text = raw.decode("utf-8", errors="replace")
+    if content_type and "json" in content_type.lower():
+        try:
+            decoded = _redact(json.loads(text))
+            serialized = json.dumps(decoded, ensure_ascii=False)
+            if len(serialized) > MAX_DIAGNOSTIC_BODY_CHARS:
+                return serialized[:MAX_DIAGNOSTIC_BODY_CHARS] + "… [gekürzt]"
+            return decoded
+        except (json.JSONDecodeError, TypeError):
+            pass
+    if len(text) > MAX_DIAGNOSTIC_BODY_CHARS:
+        return text[:MAX_DIAGNOSTIC_BODY_CHARS] + "… [gekürzt]"
+    return text
+
+
+def _decode_request_body(raw: bytes, content_type: str | None):
+    """Decode JSON and form request bodies while redacting sensitive parameters."""
+    if content_type and "application/x-www-form-urlencoded" in content_type.lower():
+        return [
+            {
+                "name": key,
+                "value": "[REDACTED]" if _SENSITIVE_KEY.search(key) else value,
+            }
+            for key, value in parse_qsl(raw.decode("utf-8", errors="replace"), keep_blank_values=True)
+        ]
+    return _decode_payload(raw, content_type)
 
 
 def _wire_number(value: float | int, multiplier: int = 1) -> str:
@@ -24,14 +76,8 @@ def _wire_number(value: float | int, multiplier: int = 1) -> str:
 
 
 def build_values_payload(data: dict, now: datetime | None = None) -> dict:
-    """Build the observed VoltoPlus /api/v1/values response.
-
-    Home Assistant values are stored in V, A and W. The local VoltoPlus
-    JSON API uses centivolts, milliamps and watts. Energy counters remain
-    present in the protocol response but are zero until a real source exists.
-    """
+    """Build the observed VoltoPlus /api/v1/values response."""
     now = now or datetime.now().astimezone()
-
     values = [
         {"id": "U1", "value": _wire_number(data.get("U1", 230.0), 100)},
         {"id": "U2", "value": _wire_number(data.get("U2", 230.0), 100)},
@@ -50,17 +96,10 @@ def build_values_payload(data: dict, now: datetime | None = None) -> dict:
         {"id": "DO2", "value": _wire_number(data.get("DO2", 0))},
         {"id": "LEDS", "value": _wire_number(data.get("LEDS", 1))},
         {"id": "LEDP", "value": _wire_number(data.get("LEDP", 2))},
-        {
-            "id": "date_time",
-            "value": {
-                "year": now.year,
-                "month": now.month,
-                "day": now.day,
-                "hour": now.hour,
-                "minute": now.minute,
-                "second": now.second,
-            },
-        },
+        {"id": "date_time", "value": {
+            "year": now.year, "month": now.month, "day": now.day,
+            "hour": now.hour, "minute": now.minute, "second": now.second,
+        }},
     ]
     return {"json_values": values}
 
@@ -74,6 +113,7 @@ class VoltoPlusHttpServer:
         self.port = port
         self._runner: web.AppRunner | None = None
         self._request_history: deque[dict] = deque(maxlen=MAX_REQUEST_HISTORY)
+        self._request_listeners: set[Callable[[], None]] = set()
         self.request_count = 0
         self.unexpected_request_count = 0
 
@@ -90,10 +130,15 @@ class VoltoPlusHttpServer:
     @property
     def last_unexpected_request(self) -> dict | None:
         """Return the latest request to an unknown path or unsupported method."""
-        return next(
-            (item for item in self.recent_requests if item["unexpected"]),
-            None,
-        )
+        return next((item for item in self.recent_requests if item["unexpected"]), None)
+
+    def add_request_listener(self, listener: Callable[[], None]) -> None:
+        """Register a callback for new diagnostic records."""
+        self._request_listeners.add(listener)
+
+    def remove_request_listener(self, listener: Callable[[], None]) -> None:
+        """Unregister a diagnostic callback."""
+        self._request_listeners.discard(listener)
 
     async def async_start(self) -> None:
         """Start listening for incoming VoltoPlus requests."""
@@ -121,75 +166,78 @@ class VoltoPlusHttpServer:
 
     @web.middleware
     async def _request_logger(self, request: web.Request, handler) -> web.StreamResponse:
-        """Record every request and its response without storing sensitive headers."""
+        """Record every request, its parameters and the exact response body."""
         started = time.perf_counter()
         unexpected = request.path not in KNOWN_PATHS or request.method != "GET"
+        request_body = await request.read()
+        request_params = {
+            "query": [
+                {"name": key, "value": "[REDACTED]" if _SENSITIVE_KEY.search(key) else value}
+                for key, value in parse_qsl(request.query_string, keep_blank_values=True)
+            ],
+            "body": _decode_request_body(request_body, request.headers.get("Content-Type")),
+        }
         try:
             response = await handler(request)
         except Exception:
             duration_ms = round((time.perf_counter() - started) * 1000, 1)
             self._record_request(
-                request,
-                status=500,
-                response_bytes=0,
-                duration_ms=duration_ms,
+                request, request_params=request_params, response_body=None,
+                status=500, response_bytes=0, duration_ms=duration_ms,
                 unexpected=unexpected,
             )
-            _LOGGER.exception("VoltoPlus HTTP request failed: %s %s", request.method, request.path_qs)
+            _LOGGER.exception("VoltoPlus HTTP request failed: %s %s", request.method, request.path)
             raise
 
         duration_ms = round((time.perf_counter() - started) * 1000, 1)
-        body = getattr(response, "body", None)
-        response_bytes = len(body) if isinstance(body, (bytes, bytearray)) else 0
+        raw_response = getattr(response, "body", None)
+        response_bytes = len(raw_response) if isinstance(raw_response, (bytes, bytearray)) else 0
+        response_body = _decode_payload(
+            bytes(raw_response) if isinstance(raw_response, (bytes, bytearray)) else b"",
+            response.headers.get("Content-Type"),
+        )
         self._record_request(
-            request,
-            status=response.status,
-            response_bytes=response_bytes,
-            duration_ms=duration_ms,
-            unexpected=unexpected,
+            request, request_params=request_params, response_body=response_body,
+            status=response.status, response_bytes=response_bytes,
+            duration_ms=duration_ms, unexpected=unexpected,
         )
         log = _LOGGER.warning if unexpected else _LOGGER.info
         log(
             "VoltoPlus HTTP %s %s -> %s (%s bytes, %.1f ms)%s",
-            request.method,
-            request.path_qs,
-            response.status,
-            response_bytes,
-            duration_ms,
-            " [UNBEKANNT/UNERWARTET]" if unexpected else "",
+            request.method, request.path, response.status, response_bytes,
+            duration_ms, " [UNBEKANNT/UNERWARTET]" if unexpected else "",
         )
         return response
 
     def _record_request(
-        self,
-        request: web.Request,
-        *,
-        status: int,
-        response_bytes: int,
-        duration_ms: float,
-        unexpected: bool,
+        self, request: web.Request, *, request_params: dict, response_body,
+        status: int, response_bytes: int, duration_ms: float, unexpected: bool,
     ) -> None:
-        """Store a bounded, privacy-conscious request summary."""
+        """Store a bounded request/response record for the diagnostics sensor."""
         item = {
-            "timestamp": datetime.now().astimezone().isoformat(timespec="milliseconds"),
-            "method": request.method,
-            "path": request.path,
-            "query_string": request.query_string,
+            "zeitstempel": datetime.now().astimezone().isoformat(timespec="milliseconds"),
+            "methode": request.method,
+            "pfad": request.path,
+            "parameter": request_params,
             "http_version": f"{request.version.major}.{request.version.minor}",
             "client": request.remote,
             "host": request.headers.get("Host"),
             "user_agent": request.headers.get("User-Agent", "")[:200],
-            "accept": request.headers.get("Accept", "")[:200],
             "content_type": request.headers.get("Content-Type"),
-            "status": status,
-            "response_bytes": response_bytes,
-            "duration_ms": duration_ms,
-            "unexpected": unexpected,
+            "antwort": {
+                "status": status,
+                "bytes": response_bytes,
+                "inhalt": response_body,
+            },
+            "dauer_ms": duration_ms,
+            "unerwartet": unexpected,
         }
         self._request_history.append(item)
         self.request_count += 1
         if unexpected:
             self.unexpected_request_count += 1
+        for listener in tuple(self._request_listeners):
+            listener()
 
     async def _handle_values(self, request: web.Request) -> web.Response:
         """Return the VoltoPlus JSON envelope and field identifiers."""

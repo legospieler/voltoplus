@@ -39,7 +39,8 @@
       "current_l2": {"name": "Strom I2"},
       "current_l3": {"name": "Strom I3"},
       "active_power": {"name": "Wirkleistung P"},
-      "heater_status": {"name": "Heizstab Status"}
+      "heater_status": {"name": "Heizstab Status"},
+      "http_requests": {"name": "HTTP-Anfragen"}
     },
     "binary_sensor": {
       "heater_enabled": {"name": "Heizstab freigegeben"}

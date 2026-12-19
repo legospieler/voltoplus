@@ -21,8 +21,10 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up measurements and the EVCC heating status."""
-    coordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
+    """Set up measurements, heating status and HTTP diagnostics."""
+    runtime = hass.data[DOMAIN][entry.entry_id]
+    coordinator = runtime["coordinator"]
+    server = runtime["server"]
     measurements = [
         ("voltage_l1", "U1", UnitOfElectricPotential.VOLT, SensorDeviceClass.VOLTAGE),
         ("voltage_l2", "U2", UnitOfElectricPotential.VOLT, SensorDeviceClass.VOLTAGE),
@@ -39,6 +41,7 @@ async def async_setup_entry(
                 for description in measurements
             ),
             VoltoPlusHeaterStatusSensor(coordinator, entry.entry_id),
+            VoltoPlusHttpDiagnosticsSensor(server, coordinator, entry.entry_id),
         ]
     )
 
@@ -47,13 +50,8 @@ class VoltoPlusSensor(VoltoPlusEntity, SensorEntity):
     """Expose one calculated VoltoPlus measurement."""
 
     def __init__(
-        self,
-        coordinator,
-        entry_id: str,
-        translation_key: str,
-        data_key: str,
-        unit: str,
-        device_class,
+        self, coordinator, entry_id: str, translation_key: str,
+        data_key: str, unit: str, device_class,
     ) -> None:
         super().__init__(coordinator, entry_id, f"voltoplus_{translation_key}")
         self._attr_unique_id = f"{entry_id}_{translation_key}"
@@ -85,3 +83,39 @@ class VoltoPlusHeaterStatusSensor(VoltoPlusEntity, SensorEntity):
         if self.coordinator.data is None:
             return "B"
         return self.coordinator.data.get("heater_status", "B")
+
+
+class VoltoPlusHttpDiagnosticsSensor(VoltoPlusEntity, SensorEntity):
+    """Expose full, bounded HTTP request and response diagnostics."""
+
+    _attr_translation_key = "http_requests"
+    _attr_icon = "mdi:lan-connect"
+
+    def __init__(self, server, coordinator, entry_id: str) -> None:
+        super().__init__(coordinator, entry_id, "voltoplus_http_requests")
+        self.server = server
+        self._attr_unique_id = f"{entry_id}_http_requests"
+
+    @property
+    def native_value(self) -> int:
+        """Return the total number of requests since this integration setup."""
+        return self.server.request_count
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        """Return recent requests, including their parameters and response bodies."""
+        return {
+            "unerwartete_anfragen": self.server.unexpected_request_count,
+            "letzte_20_anfragen": self.server.recent_requests,
+            "maximal_gespeicherte_anfragen": 100,
+        }
+
+    async def async_added_to_hass(self) -> None:
+        """Refresh the entity immediately whenever a request is recorded."""
+        await super().async_added_to_hass()
+        self.server.add_request_listener(self.async_write_ha_state)
+
+    async def async_will_remove_from_hass(self) -> None:
+        """Remove the HTTP listener callback."""
+        self.server.remove_request_listener(self.async_write_ha_state)
+        await super().async_will_remove_from_hass()
