@@ -33,37 +33,37 @@
   "entity": {
     "sensor": {
       "voltage_l1": {
-        "name": "Spannung L1"
+        "name": "Spannung U1"
       },
       "voltage_l2": {
-        "name": "Spannung L2"
+        "name": "Spannung U2"
       },
       "voltage_l3": {
-        "name": "Spannung L3"
+        "name": "Spannung U3"
       },
       "current_l1": {
-        "name": "Strom L1"
+        "name": "Strom I1"
       },
       "current_l2": {
-        "name": "Strom L2"
+        "name": "Strom I2"
       },
       "current_l3": {
-        "name": "Strom L3"
+        "name": "Strom I3"
       },
       "active_power": {
-        "name": "Simulierte Wirkleistung"
+        "name": "Wirkleistung P"
       },
       "energy_import": {
-        "name": "Energie Netzbezug"
+        "name": "Energiebezug fwdEn"
       },
       "energy_export": {
-        "name": "Energie Einspeisung"
+        "name": "Energieeinspeisung rvsEn"
       },
       "heater_actual_power": {
-        "name": "Heizstab: tatsächliche Leistung (ÖkoFEN)"
+        "name": "ÖkoFEN Power2Heat-Leistung"
       },
       "heater_offset": {
-        "name": "Heizstab: Leistungsoffset (ÖkoFEN)"
+        "name": "ÖkoFEN Leistungsoffset"
       },
       "http_requests": {
         "name": "HTTP-Anfragen"
@@ -71,39 +71,39 @@
     },
     "number": {
       "power_setpoint": {
-        "name": "Simulierte Netzleistung (Automatik)"
+        "name": "Wirkleistung P – Sollwert"
       },
       "heater_target_power": {
-        "name": "Heizstab: Sollleistung (EVCC)"
+        "name": "EVCC Heizstableistung – Sollwert"
       },
       "variation": {
         "name": "Leistungsschwankung"
       },
       "manual_voltage_l1": {
-        "name": "Manuelle Spannung L1"
+        "name": "Spannung U1 – manuell"
       },
       "manual_voltage_l2": {
-        "name": "Manuelle Spannung L2"
+        "name": "Spannung U2 – manuell"
       },
       "manual_voltage_l3": {
-        "name": "Manuelle Spannung L3"
+        "name": "Spannung U3 – manuell"
       },
       "manual_current_l1": {
-        "name": "Manueller Strom L1"
+        "name": "Strom I1 – manuell"
       },
       "manual_current_l2": {
-        "name": "Manueller Strom L2"
+        "name": "Strom I2 – manuell"
       },
       "manual_current_l3": {
-        "name": "Manueller Strom L3"
+        "name": "Strom I3 – manuell"
       },
       "manual_active_power": {
-        "name": "Manuelle Wirkleistung"
+        "name": "Wirkleistung P – manuell"
       }
     },
     "switch": {
       "enabled": {
-        "name": "Simulation aktiv"
+        "name": "VoltoPlus-Ausgabe aktiv"
       },
       "manual_mode": {
         "name": "Manuelle Messwerte"
