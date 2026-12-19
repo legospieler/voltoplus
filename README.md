@@ -1,8 +1,8 @@
 # VoltoPlus Simulator for Home Assistant
 
-A Home Assistant custom integration that emulates the local HTTP values interface of a my-PV VoltoPlus for SmartPV/Pelletronic integration testing.
+A Home Assistant custom integration that emulates the local HTTP values interface of a my-PV VoltoPlus for SmartPV/Pelletronic integration testing. It also exposes a first, read-only compatibility layer for the Fronius Solar API.
 
-> **Protocol status:** `GET /api/v1/values` is based on observed VoltoPlus devices. `GET /all` is provided as a compatibility alias and returns the same JSON payload. The exact original firmware response on `/all` has not been verified.
+> **Protocol status:** `GET /api/v1/values` is based on observed VoltoPlus devices. `GET /all` is provided as a compatibility alias and returns the same JSON payload. The exact original firmware response on `/all` has not been verified. Fronius requests are implemented from the published Solar API V1 response structures; they have not yet been confirmed as requests made by ÖkoFEN.
 
 ## EVCC heating device
 
@@ -28,17 +28,18 @@ The current target is converted internally to three-phase power using 230 V per 
 - Embedded HTTP server, default listener `0.0.0.0:80`.
 - `GET /api/v1/values` returns a minimal VoltoPlus `json_values` array containing only U1–U3, I1–I3 and P.
 - `GET /all` and `GET /api/v1/values` use the same handler, payload builder and live coordinator data. Both return compact single-line JSON (no pretty-print linefeeds); HTTP `Content-Length` is calculated from the encoded response bytes.
+- Read-only Fronius Solar API V1 compatibility endpoints for API version discovery, PowerFlow, inverter info and active-device info.
 - `GET /health` is a simulator-only health check; it is not presented as a native VoltoPlus endpoint.
 - No-cache response headers and permissive CORS header matching observed device responses.
 - Records every incoming request with timestamp, method, path, query/body parameters, response status and response body.
 - The `sensor.voltoplus_http_requests` diagnostic sensor updates immediately and exposes the latest 20 records; up to 100 are kept in memory.
 - A passive Modbus TCP diagnostic listener also listens on port 502. `sensor.voltoplus_modbus_requests` shows connection attempts and received MBAP/PDU frames, including client IP, function code and register addresses. It deliberately sends no Modbus responses and does not change any registers. If port 502 cannot be bound, HTTP operation continues and the error is shown on the diagnostic sensor.
 - Sensitive parameter keys (tokens, passwords, authorization, cookies and API keys) are redacted; diagnostic bodies are capped at 16,000 characters.
-- Unknown paths and unsupported methods are recorded as warnings and receive an Apache-style HTML 404 response. The supported `/all` alias is not treated as an unexpected request.
+- Unknown paths and unsupported methods are recorded as warnings and receive an Apache-style HTML 404 response. Supported API paths are not treated as unexpected requests.
 - EVCC-compatible ampere-based heating current target and optional Home Assistant enable controls.
 - Balanced three-phase measurements are derived from the requested power and configured ÖkoFEN offset.
 
-## Local API compatibility
+## Local VoltoPlus API compatibility
 
 The response follows the observed structure:
 
@@ -63,6 +64,21 @@ Wire scaling used by the simulator:
 - All seven `value` fields are strings, matching the observed VoltoPlus wire format.
 
 For this compatibility test, all additional fields are deliberately omitted. The response contains only the three phase voltages, three phase currents and total active power.
+
+## Fronius Solar API V1 compatibility
+
+The following read-only routes are available on the same HTTP listener:
+
+| Request | Purpose |
+| --- | --- |
+| `GET /solar_api/GetAPIVersion.cgi` | Returns API version 1 and base path `/solar_api/v1/`. |
+| `GET /solar_api/v1/GetPowerFlowRealtimeData.fcgi` | Returns the current grid power in `Body.Data.Site.P_Grid`. |
+| `GET /solar_api/v1/GetInverterInfo.cgi` | Returns a valid response envelope with an empty `Body.Data` collection. |
+| `GET /solar_api/v1/GetActiveDeviceInfo.cgi?DeviceClass=System` | Returns the system discovery envelope with empty Inverter and Meter collections. |
+
+The PowerFlow mapping uses the simulator's existing `P` value only: the VoltoPlus simulator convention is positive for feed-in, while Fronius `P_Grid` is positive for grid import. The value is therefore sign-inverted (`P_Grid = -P`). The implementation deliberately does not fabricate PV production, household load, battery power, energy counters, inverter model/type, serial numbers or device IDs. Those fields/identities are not currently provided by the configured Home Assistant entities. Consequently, the discovery endpoints are protocol-shaped stubs and do not claim that a real Fronius inverter or meter has been identified.
+
+The Fronius endpoints are additive and do not change the existing VoltoPlus response. All requests, including Fronius requests and query parameters such as `DeviceClass`, appear in `sensor.voltoplus_http_requests`. No Fronius write/control endpoints are exposed.
 
 ## ÖkoFEN `/all` endpoint
 
