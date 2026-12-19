@@ -1,4 +1,4 @@
-"""HTTP API server emulating the VoltoPlus values endpoint."""
+"""HTTP API server emulating the local VoltoPlus values endpoint."""
 
 from __future__ import annotations
 
@@ -16,6 +16,55 @@ _LOGGER = logging.getLogger(__name__)
 MAX_REQUEST_HISTORY = 100
 VISIBLE_REQUEST_HISTORY = 20
 KNOWN_PATHS = {API_VALUES_PATH, API_HEALTH_PATH}
+
+
+def _wire_number(value: float | int, multiplier: int = 1) -> str:
+    """Format a VoltoPlus numeric field as the string used by its firmware."""
+    return str(int(round(float(value) * multiplier)))
+
+
+def build_values_payload(data: dict, now: datetime | None = None) -> dict:
+    """Build the observed VoltoPlus /api/v1/values response.
+
+    Home Assistant values are stored in V, A, W and kWh. The local
+    VoltoPlus JSON API uses centivolts, milliamps, watts and 0.1-kWh
+    energy-counter ticks. All scalar values are JSON strings; date_time
+    is the one observed structured value.
+    """
+    now = now or datetime.now().astimezone()
+
+    values = [
+        {"id": "U1", "value": _wire_number(data.get("U1", 230.0), 100)},
+        {"id": "U2", "value": _wire_number(data.get("U2", 230.0), 100)},
+        {"id": "U3", "value": _wire_number(data.get("U3", 230.0), 100)},
+        {"id": "I1", "value": _wire_number(data.get("I1", 0.0), 1000)},
+        {"id": "I2", "value": _wire_number(data.get("I2", 0.0), 1000)},
+        {"id": "I3", "value": _wire_number(data.get("I3", 0.0), 1000)},
+        {"id": "P", "value": _wire_number(data.get("P", 0.0))},
+        # The adapter ecosystem interprets these counters in 0.1-kWh ticks.
+        {"id": "fwdEn", "value": _wire_number(data.get("energy_import_kwh", 0.0), 10)},
+        {"id": "rvsEn", "value": _wire_number(data.get("energy_export_kwh", 0.0), 10)},
+        {"id": "AO1", "value": _wire_number(data.get("AO1", 0))},
+        {"id": "AO2", "value": _wire_number(data.get("AO2", 0))},
+        {"id": "my-PV1", "value": _wire_number(data.get("my-PV1", 0))},
+        {"id": "abl1", "value": _wire_number(data.get("abl1", 0))},
+        {"id": "DO1", "value": _wire_number(data.get("DO1", 0))},
+        {"id": "DO2", "value": _wire_number(data.get("DO2", 0))},
+        {"id": "LEDS", "value": _wire_number(data.get("LEDS", 1))},
+        {"id": "LEDP", "value": _wire_number(data.get("LEDP", 2))},
+        {
+            "id": "date_time",
+            "value": {
+                "year": now.year,
+                "month": now.month,
+                "day": now.day,
+                "hour": now.hour,
+                "minute": now.minute,
+                "second": now.second,
+            },
+        },
+    ]
+    return {"json_values": values}
 
 
 class VoltoPlusHttpServer:
@@ -147,14 +196,20 @@ class VoltoPlusHttpServer:
             self.unexpected_request_count += 1
 
     async def _handle_values(self, request: web.Request) -> web.Response:
-        """Return current simulated measurement values."""
-        data = self.coordinator.data or {}
-        # Keep the wire payload small until the Pelletronic contract is verified.
-        payload = {key: data[key] for key in ("U1", "U2", "U3", "I1", "I2", "I3", "P") if key in data}
-        return web.json_response(payload)
+        """Return the authentic VoltoPlus JSON envelope and field identifiers."""
+        payload = build_values_payload(self.coordinator.data or {})
+        return web.json_response(
+            payload,
+            headers={
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                "Pragma": "no-cache",
+                "Expires": "0",
+                "Access-Control-Allow-Origin": "*",
+            },
+        )
 
     async def _handle_health(self, request: web.Request) -> web.Response:
-        """Return local health status."""
+        """Return local health status (simulator-only endpoint)."""
         return web.json_response({"status": "ok", "enabled": self.coordinator.enabled, "port": self.port})
 
     async def _handle_unknown(self, request: web.Request) -> web.Response:
