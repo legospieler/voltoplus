@@ -12,6 +12,7 @@ from homeassistant.helpers import entity_registry as er
 from .const import (
     CONF_BIND_ADDRESS,
     CONF_PORT,
+    CONF_POWER_OFFSET_ENTITY,
     DEFAULT_BIND_ADDRESS,
     DEFAULT_PORT,
     DOMAIN,
@@ -22,8 +23,6 @@ from .http_server import VoltoPlusHttpServer
 
 _LOGGER = logging.getLogger(__name__)
 
-# Entities belonging to the former manual simulator and mirrored feedback.
-# Remove these registry entries when upgrading so they do not remain unavailable.
 _OBSOLETE_ENTITY_KEYS = {
     "energy_import",
     "energy_export",
@@ -59,7 +58,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up the VoltoPlus HTTP endpoint and calculated measurements."""
     _remove_obsolete_entities(hass, entry)
 
-    coordinator = VoltoPlusCoordinator(hass)
+    power_offset_entity_id = entry.options.get(
+        CONF_POWER_OFFSET_ENTITY,
+        entry.data.get(CONF_POWER_OFFSET_ENTITY),
+    )
+    coordinator = VoltoPlusCoordinator(hass, power_offset_entity_id)
     await coordinator.async_config_entry_first_refresh()
 
     bind_address = entry.options.get(
