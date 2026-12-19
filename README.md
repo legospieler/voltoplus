@@ -31,6 +31,7 @@ The current target is converted internally to three-phase power using 230 V per 
 - No-cache response headers and permissive CORS header matching observed device responses.
 - Records every incoming request with timestamp, method, path, query/body parameters, response status and response body.
 - The `sensor.voltoplus_http_requests` diagnostic sensor updates immediately and exposes the latest 20 records; up to 100 are kept in memory.
+- A passive Modbus TCP diagnostic listener also listens on port 502. `sensor.voltoplus_modbus_requests` shows connection attempts and received MBAP/PDU frames, including client IP, function code and register addresses. It deliberately sends no Modbus responses and does not change any registers. If port 502 cannot be bound, HTTP operation continues and the error is shown on the diagnostic sensor.
 - Sensitive parameter keys (tokens, passwords, authorization, cookies and API keys) are redacted; diagnostic bodies are capped at 16,000 characters.
 - Unknown paths and unsupported methods are recorded as warnings and receive JSON 404 responses.
 - EVCC-compatible ampere-based heating current target and optional Home Assistant enable controls.
