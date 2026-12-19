@@ -22,7 +22,8 @@ _LOGGER = logging.getLogger(__name__)
 MAX_REQUEST_HISTORY = 100
 VISIBLE_REQUEST_HISTORY = 20
 MAX_DIAGNOSTIC_BODY_CHARS = 16000
-KNOWN_PATHS = {API_VALUES_PATH, API_HEALTH_PATH}
+ALL_PATH = "/all"
+KNOWN_PATHS = {API_VALUES_PATH, API_HEALTH_PATH, ALL_PATH}
 _SENSITIVE_KEY = re.compile(r"(authorization|token|password|secret|cookie|api[_-]?key|credential)", re.I)
 
 
@@ -78,7 +79,7 @@ def _wire_number(value: float | int, multiplier: int = 1) -> str:
 
 
 def build_values_payload(data: dict, now: datetime | None = None) -> dict:
-    """Build the observed VoltoPlus /api/v1/values response."""
+    """Build the observed VoltoPlus values response."""
     now = now or datetime.now().astimezone()
     values = [
         {"id": "U1", "value": _wire_number(data.get("U1", 230.0), 100)},
@@ -146,6 +147,7 @@ class VoltoPlusHttpServer:
         """Start listening for incoming VoltoPlus requests."""
         app = web.Application(middlewares=[self._request_logger])
         app.router.add_get(API_VALUES_PATH, self._handle_values)
+        app.router.add_get(ALL_PATH, self._handle_values)
         app.router.add_get(API_HEALTH_PATH, self._handle_health)
         app.router.add_route("*", "/{tail:.*}", self._handle_unknown)
         self._runner = web.AppRunner(app, access_log=None)
