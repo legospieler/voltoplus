@@ -12,6 +12,7 @@ from homeassistant.helpers import entity_registry as er
 from .const import (
     CONF_BIND_ADDRESS,
     CONF_PORT,
+    CONF_POWER2HEAT_POWER_ENTITY,
     CONF_POWER_OFFSET_ENTITY,
     DEFAULT_BIND_ADDRESS,
     DEFAULT_PORT,
@@ -62,7 +63,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         CONF_POWER_OFFSET_ENTITY,
         entry.data.get(CONF_POWER_OFFSET_ENTITY),
     )
-    coordinator = VoltoPlusCoordinator(hass, power_offset_entity_id)
+    power2heat_power_entity_id = entry.options.get(
+        CONF_POWER2HEAT_POWER_ENTITY,
+        entry.data.get(CONF_POWER2HEAT_POWER_ENTITY),
+    )
+    coordinator = VoltoPlusCoordinator(
+        hass, power_offset_entity_id, power2heat_power_entity_id
+    )
     await coordinator.async_config_entry_first_refresh()
 
     bind_address = entry.options.get(

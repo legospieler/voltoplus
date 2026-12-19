@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 DOMAIN = "voltoplus"
-PLATFORMS = ["sensor", "number"]
+PLATFORMS = ["binary_sensor", "number", "sensor", "switch"]
 
 CONF_BIND_ADDRESS = "bind_address"
 CONF_PORT = "port"
@@ -13,6 +13,8 @@ CONF_POWER_OFFSET_ENTITY = "power_offset_entity"
 DEFAULT_BIND_ADDRESS = "0.0.0.0"
 DEFAULT_PORT = 80
 DEFAULT_VOLTAGE_V = 230.0
+DEFAULT_HEATER_MAX_CURRENT_A = 13.0
+HEATER_POWER_PER_AMP_W = 3 * DEFAULT_VOLTAGE_V
 UPDATE_INTERVAL = timedelta(seconds=5)
 
 API_VALUES_PATH = "/api/v1/values"
