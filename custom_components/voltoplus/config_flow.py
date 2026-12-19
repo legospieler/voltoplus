@@ -6,8 +6,19 @@ import voluptuous as vol
 
 from homeassistant import config_entries
 from homeassistant.core import callback
+from homeassistant.helpers import selector
 
-from .const import CONF_BIND_ADDRESS, CONF_PORT, DEFAULT_BIND_ADDRESS, DEFAULT_PORT, DOMAIN
+from .const import (
+    CONF_BIND_ADDRESS,
+    CONF_HEATER_OFFSET_ENTITY,
+    CONF_HEATER_POWER_ENTITY,
+    CONF_PORT,
+    DEFAULT_BIND_ADDRESS,
+    DEFAULT_HEATER_OFFSET_ENTITY,
+    DEFAULT_HEATER_POWER_ENTITY,
+    DEFAULT_PORT,
+    DOMAIN,
+)
 
 
 class VoltoPlusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -39,13 +50,13 @@ class VoltoPlusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class VoltoPlusOptionsFlow(config_entries.OptionsFlow):
-    """Handle listener options."""
+    """Handle listener and ÖkoFEN source options."""
 
     def __init__(self, config_entry):
         self.config_entry = config_entry
 
     async def async_step_init(self, user_input=None):
-        """Manage listener options."""
+        """Manage listener and source entities."""
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
 
@@ -57,11 +68,21 @@ class VoltoPlusOptionsFlow(config_entries.OptionsFlow):
             CONF_PORT: self.config_entry.options.get(
                 CONF_PORT, self.config_entry.data.get(CONF_PORT, DEFAULT_PORT)
             ),
+            CONF_HEATER_POWER_ENTITY: self.config_entry.options.get(
+                CONF_HEATER_POWER_ENTITY, DEFAULT_HEATER_POWER_ENTITY
+            ),
+            CONF_HEATER_OFFSET_ENTITY: self.config_entry.options.get(
+                CONF_HEATER_OFFSET_ENTITY, DEFAULT_HEATER_OFFSET_ENTITY
+            ),
         }
         schema = vol.Schema({
             vol.Required(CONF_BIND_ADDRESS, default=current[CONF_BIND_ADDRESS]): str,
             vol.Required(CONF_PORT, default=current[CONF_PORT]): vol.All(
                 vol.Coerce(int), vol.Range(min=1, max=65535)
             ),
+            vol.Optional(CONF_HEATER_POWER_ENTITY, default=current[CONF_HEATER_POWER_ENTITY]):
+                selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
+            vol.Optional(CONF_HEATER_OFFSET_ENTITY, default=current[CONF_HEATER_OFFSET_ENTITY]):
+                selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor")),
         })
         return self.async_show_form(step_id="init", data_schema=schema)
