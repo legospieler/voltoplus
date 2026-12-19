@@ -78,6 +78,17 @@ def _wire_number(value: float | int, multiplier: int = 1) -> str:
     return str(int(round(float(value) * multiplier)))
 
 
+def _split_phase_power(total_power: float | int) -> tuple[int, int, int]:
+    """Split total active power into balanced integer phase values."""
+    total = int(round(float(total_power)))
+    sign = -1 if total < 0 else 1
+    quotient, remainder = divmod(abs(total), 3)
+    return tuple(
+        sign * (quotient + (1 if index < remainder else 0))
+        for index in range(3)
+    )
+
+
 def build_values_payload(data: dict, now: datetime | None = None) -> dict:
     """Build the observed VoltoPlus values response."""
     now = now or datetime.now().astimezone()
@@ -89,6 +100,13 @@ def build_values_payload(data: dict, now: datetime | None = None) -> dict:
         {"id": "I2", "value": _wire_number(data.get("I2", 0.0), 1000)},
         {"id": "I3", "value": _wire_number(data.get("I3", 0.0), 1000)},
         {"id": "P", "value": _wire_number(data.get("P", 0.0))},
+        # ioBroker's VoltoPlus adapter also reads P1/P2/P3. The simulator
+        # models a balanced three-phase meter, so distribute total P across
+        # the phases while preserving the exact integer total.
+        *[
+            {"id": f"P{index + 1}", "value": str(phase_power)}
+            for index, phase_power in enumerate(_split_phase_power(data.get("P", 0.0)))
+        ],
         {"id": "fwdEn", "value": "7456"},
         {"id": "rvsEn", "value": "651"},
         {"id": "AO1", "value": _wire_number(data.get("AO1", 0))},

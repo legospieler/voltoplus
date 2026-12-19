@@ -52,6 +52,9 @@ The response follows the observed structure:
     {"id": "I2", "value": "-3623"},
     {"id": "I3", "value": "-3623"},
     {"id": "P", "value": "2500"},
+    {"id": "P1", "value": "834"},
+    {"id": "P2", "value": "833"},
+    {"id": "P3", "value": "833"},
     {"id": "fwdEn", "value": "0"},
     {"id": "rvsEn", "value": "0"},
     {"id": "AO1", "value": "0"},
@@ -77,7 +80,7 @@ Wire scaling used by the simulator:
 - Energy fwdEn/rvsEn: 0.1-kWh counter ticks (kWh × 10).
 - Scalar `value` fields are strings; `date_time.value` is an object, as on the observed device.
 
-The simulator currently mirrors the field set observed on the user's VoltoPlus firmware. Some older public captures also contain per-phase active power fields `P1`, `P2`, and `P3`; they are not emitted by default because they were absent from the reference device response used for this implementation.
+The simulator includes `P1`, `P2`, and `P3` for compatibility with the public ioBroker VoltoPlus adapter, which reads these per-phase active-power fields in addition to `P`. Because the simulator models balanced three-phase power, the three integer phase values are derived from `P` and sum exactly to the total (including negative values). They are simulated values, not independently measured phase powers.
 
 ## ÖkoFEN `/all` endpoint
 
