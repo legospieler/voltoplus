@@ -154,7 +154,10 @@ class VoltoPlusHttpServer:
         unexpected = request.path not in KNOWN_PATHS or request.method != "GET"
         request_body = await request.read()
         request_params = {
-            "query": _redact(dict(parse_qsl(request.query_string, keep_blank_values=True))),
+            "query": [
+                {"name": key, "value": "[REDACTED]" if _SENSITIVE_KEY.search(key) else value}
+                for key, value in parse_qsl(request.query_string, keep_blank_values=True)
+            ],
             "body": _decode_payload(request_body, request.headers.get("Content-Type")),
         }
         try:
@@ -166,7 +169,7 @@ class VoltoPlusHttpServer:
                 status=500, response_bytes=0, duration_ms=duration_ms,
                 unexpected=unexpected,
             )
-            _LOGGER.exception("VoltoPlus HTTP request failed: %s %s", request.method, request.path_qs)
+            _LOGGER.exception("VoltoPlus HTTP request failed: %s %s", request.method, request.path)
             raise
 
         duration_ms = round((time.perf_counter() - started) * 1000, 1)
@@ -184,7 +187,7 @@ class VoltoPlusHttpServer:
         log = _LOGGER.warning if unexpected else _LOGGER.info
         log(
             "VoltoPlus HTTP %s %s -> %s (%s bytes, %.1f ms)%s",
-            request.method, request.path_qs, response.status, response_bytes,
+            request.method, request.path, response.status, response_bytes,
             duration_ms, " [UNBEKANNT/UNERWARTET]" if unexpected else "",
         )
         return response
