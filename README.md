@@ -65,7 +65,9 @@ The Home Assistant bearer token is a long-lived access token created by a dedica
 - `GET /api/v1/values` returns the VoltoPlus `json_values` array with the observed field IDs and wire types.
 - `GET /health` is a simulator-only health check; it is not presented as a native VoltoPlus endpoint.
 - No-cache response headers and permissive CORS header matching observed device responses.
-- Logs every incoming request, including method, path/query, selected non-sensitive headers, response status/size and duration.
+- Records every incoming request with timestamp, method, path, query/body parameters, response status and response body.
+- The `sensor.voltoplus_http_requests` diagnostic sensor updates immediately and exposes the latest 20 records; up to 100 are kept in memory.
+- Sensitive parameter keys (tokens, passwords, authorization, cookies and API keys) are redacted; diagnostic bodies are capped at 16,000 characters.
 - Unknown paths and unsupported methods are recorded as warnings and receive JSON 404 responses.
 - EVCC-compatible watt-based heating power target and optional Home Assistant enable controls.
 - Balanced three-phase measurements are derived from the requested power and configured ÖkoFEN offset.
@@ -127,7 +129,7 @@ For Home Assistant running with Docker `network_mode: host`, no Docker ports map
 
 ## HTTP diagnostics
 
-Inspect the attributes of the **HTTP-Anfragen** sensor. Authorization and cookie headers are deliberately not stored. Request logging shows which endpoints the Pelletronic requests, but not which individual fields it parses from a complete JSON response; that requires changing one response value at a time. Unknown paths remain visible in the diagnostic sensor for later implementation.
+Inspect `sensor.voltoplus_http_requests` in Developer Tools → States. Its attributes contain the last 20 HTTP transactions, including local timestamp, method, path, query/body parameters, response status and response content. The sensor updates as soon as a request arrives. The integration keeps at most 100 records in memory; history is cleared when the integration reloads or Home Assistant restarts. Sensitive fields are redacted and large bodies are truncated. This shows the full response sent to the Pelletronic, but cannot reveal which individual fields the Pelletronic chooses to parse.
 
 ## Power convention
 
