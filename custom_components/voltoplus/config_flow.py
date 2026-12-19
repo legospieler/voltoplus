@@ -49,14 +49,8 @@ class VoltoPlusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Required(
                     CONF_PORT, default=DEFAULT_PORT
                 ): vol.All(vol.Coerce(int), vol.Range(min=1, max=65535)),
-                vol.Required(
-                    CONF_HEATER_POWER_ENTITY,
-                    default=DEFAULT_HEATER_POWER_ENTITY,
-                ): _sensor_entity_selector(),
-                vol.Required(
-                    CONF_HEATER_OFFSET_ENTITY,
-                    default=DEFAULT_HEATER_OFFSET_ENTITY,
-                ): _sensor_entity_selector(),
+                vol.Required(CONF_HEATER_POWER_ENTITY): _sensor_entity_selector(),
+                vol.Required(CONF_HEATER_OFFSET_ENTITY): _sensor_entity_selector(),
             }
         )
         return self.async_show_form(step_id="user", data_schema=schema)
