@@ -185,3 +185,21 @@ def test_victron_modbus_server_answers_reads_and_never_applies_writes() -> None:
         await server.async_stop()
 
     asyncio.run(exercise_server())
+
+
+def test_all_three_protocols_share_the_same_virtual_feed_in() -> None:
+    data = {"P": 2500}
+    voltplus = build_values_payload(data)
+    fronius = build_fronius_power_flow(data, SimpleNamespace(query={}))
+    victron, _ = VoltoPlusModbusServer.build_response(
+        9, 0, 100, bytes.fromhex("03 03 34 00 03"), data
+    )
+
+    assert voltplus["json_values"][-1] == {"id": "P", "value": "2500"}
+    assert fronius["Body"]["Data"]["Site"]["P_Grid"] == -2500.0
+    phase_grid_w = [
+        _decode_signed_register(int.from_bytes(victron[index:index + 2], "big"))
+        for index in (9, 11, 13)
+    ]
+    assert phase_grid_w == [-833, -833, -833]
+    assert sum(phase_grid_w) == -2499  # Rounded evenly to whole watts per phase.
