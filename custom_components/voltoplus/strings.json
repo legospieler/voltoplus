@@ -3,10 +3,12 @@
     "step": {
       "user": {
         "title": "VoltoPlus",
-        "description": "Konfiguriert den lokalen HTTP-Endpunkt für die von EVCC vorgegebenen Heizstableistungen.",
+        "description": "Konfiguriert den lokalen HTTP-Endpunkt und wählt die beiden ÖkoFEN-Rückmelde-Entitäten aus.",
         "data": {
           "bind_address": "Bind-Adresse",
-          "port": "HTTP-Port"
+          "port": "HTTP-Port",
+          "power2heat_power_entity": "ÖkoFEN Power2Heat-Leistung (Istleistung)",
+          "power_offset_entity": "ÖkoFEN Leistungsoffset"
         }
       }
     },
@@ -17,11 +19,13 @@
   "options": {
     "step": {
       "init": {
-        "title": "HTTP-Listener",
-        "description": "Bind-Adresse und HTTP-Port des lokalen VoltoPlus-Endpunkts.",
+        "title": "VoltoPlus konfigurieren",
+        "description": "Bind-Adresse, HTTP-Port und die verwendeten ÖkoFEN-Entitäten.",
         "data": {
           "bind_address": "Bind-Adresse",
-          "port": "HTTP-Port"
+          "port": "HTTP-Port",
+          "power2heat_power_entity": "ÖkoFEN Power2Heat-Leistung (Istleistung)",
+          "power_offset_entity": "ÖkoFEN Leistungsoffset"
         }
       }
     }
