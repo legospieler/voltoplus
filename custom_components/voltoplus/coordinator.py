@@ -1,4 +1,4 @@
-"""Coordinator for EVCC-driven VoltoPlus measurements."""
+""""Coordinator for EVCC-driven VoltoPlus measurements."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
         )
 
     def _get_power_offset(self) -> float:
-        """Read the selected ÖkoFEN offset sensor in watts."""
+        """Read the selected ÖkoFEN offset sensor and normalize it to watts."""
         if not self.power_offset_entity_id:
             return 0.0
 
@@ -35,7 +35,7 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
             return 0.0
 
         try:
-            return float(state.state)
+            offset = float(state.state)
         except (TypeError, ValueError):
             _LOGGER.warning(
                 "Invalid power offset from %s: %s",
@@ -44,13 +44,31 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
             )
             return 0.0
 
+        unit = state.attributes.get("unit_of_measurement")
+        if unit == "W":
+            pass
+        elif unit == "kW":
+            offset *= 1000
+        else:
+            _LOGGER.warning(
+                "Unsupported power offset unit from %s: %s",
+                self.power_offset_entity_id,
+                unit,
+            )
+            return 0.0
+
+        # An offset represents surplus reserved for the household; it cannot
+        # reduce the requested heater power.
+        return max(0.0, offset)
+
     async def _async_update_data(self) -> dict:
         """Calculate the values exposed through the VoltoPlus HTTP API."""
-        power = max(
-            0.0,
-            float(self.heater_target_power_w) + self._get_power_offset(),
+        target_power = max(0.0, float(self.heater_target_power_w))
+        # A zero EVCC target always means off; an offset must not create power.
+        power = (
+            target_power + self._get_power_offset() if target_power > 0.0 else 0.0
         )
-        current = -power / (3 * DEFAULT_VOLTAGE_V)
+        current = 0.0 if power == 0.0 else -power / (3 * DEFAULT_VOLTAGE_V)
 
         return {
             "U1": DEFAULT_VOLTAGE_V,
@@ -69,3 +87,4 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
         """Update the power target written by EVCC."""
         self.heater_target_power_w = max(0.0, float(power_w))
         self.async_set_updated_data(await self._async_update_data())
+"
