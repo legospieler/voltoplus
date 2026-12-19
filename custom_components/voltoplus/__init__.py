@@ -10,8 +10,12 @@ from homeassistant.exceptions import ConfigEntryNotReady
 
 from .const import (
     CONF_BIND_ADDRESS,
+    CONF_HEATER_OFFSET_ENTITY,
+    CONF_HEATER_POWER_ENTITY,
     CONF_PORT,
     DEFAULT_BIND_ADDRESS,
+    DEFAULT_HEATER_OFFSET_ENTITY,
+    DEFAULT_HEATER_POWER_ENTITY,
     DEFAULT_PORT,
     DOMAIN,
     PLATFORMS,
@@ -24,7 +28,17 @@ _LOGGER = logging.getLogger(__name__)
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up a configured simulator."""
-    coordinator = VoltoPlusCoordinator(hass)
+    heater_power_entity = entry.options.get(
+        CONF_HEATER_POWER_ENTITY, DEFAULT_HEATER_POWER_ENTITY
+    )
+    heater_offset_entity = entry.options.get(
+        CONF_HEATER_OFFSET_ENTITY, DEFAULT_HEATER_OFFSET_ENTITY
+    )
+    coordinator = VoltoPlusCoordinator(
+        hass,
+        heater_power_entity_id=heater_power_entity,
+        heater_offset_entity_id=heater_offset_entity,
+    )
     await coordinator.async_config_entry_first_refresh()
 
     bind_address = entry.options.get(
