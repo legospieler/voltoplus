@@ -31,6 +31,7 @@ The current target is converted internally to three-phase power using 230 V per 
 - No-cache response headers and permissive CORS header matching observed device responses.
 - Records every incoming request with timestamp, method, path, query/body parameters, response status and response body.
 - The `sensor.voltoplus_http_requests` diagnostic sensor updates immediately and exposes the latest 20 records; up to 100 are kept in memory.
+- A passive Modbus TCP diagnostic listener also listens on port 502. `sensor.voltoplus_modbus_requests` shows connection attempts and received MBAP/PDU frames, including client IP, function code and register addresses. It deliberately sends no Modbus responses and does not change any registers. If port 502 cannot be bound, HTTP operation continues and the error is shown on the diagnostic sensor.
 - Sensitive parameter keys (tokens, passwords, authorization, cookies and API keys) are redacted; diagnostic bodies are capped at 16,000 characters.
 - Unknown paths and unsupported methods are recorded as warnings and receive JSON 404 responses.
 - EVCC-compatible ampere-based heating current target and optional Home Assistant enable controls.
@@ -89,11 +90,11 @@ Copy `custom_components/voltoplus` into `<HA config>/custom_components/voltoplus
 
 ## Network / port
 
-For Home Assistant running with Docker `network_mode: host`, no Docker ports mapping is required. TCP port 80 must be free. Use `0.0.0.0` to accept LAN connections. Do not expose this unauthenticated simulator to the public internet.
+For Home Assistant running with Docker `network_mode: host`, no Docker ports mapping is required. TCP ports 80 (HTTP) and 502 (passive Modbus diagnostics) must be available. The Modbus listener is diagnostic-only and sends no replies. Use `0.0.0.0` to accept LAN connections. Do not expose this unauthenticated simulator to the public internet.
 
-## HTTP diagnostics
+## HTTP and Modbus diagnostics
 
-Inspect `sensor.voltoplus_http_requests` in Developer Tools → States. Its attributes contain the last 20 HTTP transactions, including local timestamp, method, path, query/body parameters, response status and response content. The sensor updates as soon as a request arrives. The integration keeps at most 100 records in memory; history is cleared when the integration reloads or Home Assistant restarts. Sensitive fields are redacted and large bodies are truncated. This shows the full response sent to the Pelletronic, but cannot reveal which individual fields the Pelletronic chooses to parse.
+Inspect `sensor.voltoplus_http_requests` in Developer Tools → States. Its attributes contain the last 20 HTTP transactions, including local timestamp, method, path, query/body parameters, response status and response content. The sensor updates as soon as a request arrives. The integration keeps at most 100 records in memory; history is cleared when the integration reloads or Home Assistant restarts. Sensitive fields are redacted and large bodies are truncated. This shows the full response sent to the Pelletronic, but cannot reveal which individual fields the Pelletronic chooses to parse. The separate `sensor.voltoplus_modbus_requests` shows whether clients connect to TCP port 502 and, if they send Modbus TCP frames, their function codes and register addresses. No Modbus response is sent, so a client may time out; this listener is intended only to identify the protocol being attempted.
 
 ## Power convention
 

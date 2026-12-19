@@ -58,6 +58,9 @@
       },
       "http_requests": {
         "name": "HTTP-Anfragen"
+      },
+      "modbus_requests": {
+        "name": "Modbus TCP Diagnose"
       }
     },
     "binary_sensor": {
