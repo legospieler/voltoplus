@@ -70,24 +70,41 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
 
         return max(0.0, offset)
 
-    def _is_heating(self) -> bool:
-        """Return whether ÖkoFEN currently reports a positive heater output."""
+    def _get_power2heat_power(self) -> float:
+        """Read ÖkoFEN Power2Heat feedback and normalize it to watts."""
         if not self.power2heat_power_entity_id:
-            return False
+            return 0.0
 
         state = self.hass.states.get(self.power2heat_power_entity_id)
         if state is None or state.state in ("unknown", "unavailable"):
-            return False
+            return 0.0
 
         try:
-            return float(state.state) > 0.0
+            power = float(state.state)
         except (TypeError, ValueError):
             _LOGGER.warning(
                 "Invalid ÖkoFEN Power2Heat feedback from %s: %s",
                 self.power2heat_power_entity_id,
                 state.state,
             )
-            return False
+            return 0.0
+
+        unit = state.attributes.get("unit_of_measurement")
+        if unit == "W":
+            return max(0.0, power)
+        if unit == "kW":
+            return max(0.0, power * 1000)
+
+        _LOGGER.warning(
+            "Unsupported ÖkoFEN Power2Heat unit from %s: %s",
+            self.power2heat_power_entity_id,
+            unit,
+        )
+        return 0.0
+
+    def _is_heating(self) -> bool:
+        """Return whether ÖkoFEN currently reports a positive heater output."""
+        return self._get_power2heat_power() > 0.0
 
     async def _async_update_data(self) -> dict:
         """Calculate the values exposed through the VoltoPlus HTTP API."""
@@ -114,6 +131,7 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
             "I3": current,
             "P": power,
             "heater_status": "C" if self._is_heating() else "B",
+            "power2heat_power_w": self._get_power2heat_power(),
             "energy_import_kwh": 0.0,
             "energy_export_kwh": 0.0,
             "timestamp": datetime.now(timezone.utc).isoformat(),
