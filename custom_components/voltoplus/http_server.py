@@ -1,4 +1,4 @@
-"""HTTP API server emulating the local VoltoPlus values endpoint."""
+"""HTTP API server providing the local VoltoPlus values endpoint."""
 
 from __future__ import annotations
 
@@ -26,10 +26,9 @@ def _wire_number(value: float | int, multiplier: int = 1) -> str:
 def build_values_payload(data: dict, now: datetime | None = None) -> dict:
     """Build the observed VoltoPlus /api/v1/values response.
 
-    Home Assistant values are stored in V, A, W and kWh. The local
-    VoltoPlus JSON API uses centivolts, milliamps, watts and 0.1-kWh
-    energy-counter ticks. All scalar values are JSON strings; date_time
-    is the one observed structured value.
+    Home Assistant values are stored in V, A and W. The local VoltoPlus
+    JSON API uses centivolts, milliamps and watts. Energy counters remain
+    present in the protocol response but are zero until a real source exists.
     """
     now = now or datetime.now().astimezone()
 
@@ -41,7 +40,6 @@ def build_values_payload(data: dict, now: datetime | None = None) -> dict:
         {"id": "I2", "value": _wire_number(data.get("I2", 0.0), 1000)},
         {"id": "I3", "value": _wire_number(data.get("I3", 0.0), 1000)},
         {"id": "P", "value": _wire_number(data.get("P", 0.0))},
-        # The adapter ecosystem interprets these counters in 0.1-kWh ticks.
         {"id": "fwdEn", "value": _wire_number(data.get("energy_import_kwh", 0.0), 10)},
         {"id": "rvsEn", "value": _wire_number(data.get("energy_export_kwh", 0.0), 10)},
         {"id": "AO1", "value": _wire_number(data.get("AO1", 0))},
@@ -68,7 +66,7 @@ def build_values_payload(data: dict, now: datetime | None = None) -> dict:
 
 
 class VoltoPlusHttpServer:
-    """Own a small standalone HTTP listener for the simulator."""
+    """Own the local HTTP listener for the VoltoPlus API."""
 
     def __init__(self, hass: HomeAssistant, coordinator, bind_address: str, port: int):
         self.coordinator = coordinator
@@ -102,8 +100,6 @@ class VoltoPlusHttpServer:
         app = web.Application(middlewares=[self._request_logger])
         app.router.add_get(API_VALUES_PATH, self._handle_values)
         app.router.add_get(API_HEALTH_PATH, self._handle_health)
-        # Catch every other path and method so probes and undocumented API calls
-        # are visible in diagnostics instead of disappearing into access logs.
         app.router.add_route("*", "/{tail:.*}", self._handle_unknown)
         self._runner = web.AppRunner(app, access_log=None)
         await self._runner.setup()
@@ -114,14 +110,14 @@ class VoltoPlusHttpServer:
             await self._runner.cleanup()
             self._runner = None
             raise
-        _LOGGER.info("VoltoPlus simulator listening on http://%s:%s", self.bind_address, self.port)
+        _LOGGER.info("VoltoPlus API listening on http://%s:%s", self.bind_address, self.port)
 
     async def async_stop(self) -> None:
         """Stop the HTTP listener."""
         if self._runner is not None:
             await self._runner.cleanup()
             self._runner = None
-            _LOGGER.info("VoltoPlus simulator HTTP listener stopped")
+            _LOGGER.info("VoltoPlus HTTP listener stopped")
 
     @web.middleware
     async def _request_logger(self, request: web.Request, handler) -> web.StreamResponse:
@@ -196,7 +192,7 @@ class VoltoPlusHttpServer:
             self.unexpected_request_count += 1
 
     async def _handle_values(self, request: web.Request) -> web.Response:
-        """Return the authentic VoltoPlus JSON envelope and field identifiers."""
+        """Return the VoltoPlus JSON envelope and field identifiers."""
         payload = build_values_payload(self.coordinator.data or {})
         return web.json_response(
             payload,
@@ -209,8 +205,8 @@ class VoltoPlusHttpServer:
         )
 
     async def _handle_health(self, request: web.Request) -> web.Response:
-        """Return local health status (simulator-only endpoint)."""
-        return web.json_response({"status": "ok", "enabled": self.coordinator.enabled, "port": self.port})
+        """Return local listener health."""
+        return web.json_response({"status": "ok", "port": self.port})
 
     async def _handle_unknown(self, request: web.Request) -> web.Response:
         """Return 404 for undocumented paths and unsupported methods."""
