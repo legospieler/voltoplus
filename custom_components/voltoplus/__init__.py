@@ -29,10 +29,12 @@ _LOGGER = logging.getLogger(__name__)
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up a configured simulator."""
     heater_power_entity = entry.options.get(
-        CONF_HEATER_POWER_ENTITY, DEFAULT_HEATER_POWER_ENTITY
+        CONF_HEATER_POWER_ENTITY,
+        entry.data.get(CONF_HEATER_POWER_ENTITY, DEFAULT_HEATER_POWER_ENTITY),
     )
     heater_offset_entity = entry.options.get(
-        CONF_HEATER_OFFSET_ENTITY, DEFAULT_HEATER_OFFSET_ENTITY
+        CONF_HEATER_OFFSET_ENTITY,
+        entry.data.get(CONF_HEATER_OFFSET_ENTITY, DEFAULT_HEATER_OFFSET_ENTITY),
     )
     coordinator = VoltoPlusCoordinator(
         hass,
