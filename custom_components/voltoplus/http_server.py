@@ -150,8 +150,7 @@ def build_fronius_power_flow(data: dict, request: web.Request, now: datetime | N
 
     The simulator only has a synthetic net-grid measurement, not independent
     PV/load/storage telemetry. Unknown channels therefore remain null rather
-    than being populated with invented measurements. The virtual hybrid
-    inverter reports a fully charged, idle battery as explicitly requested.
+    than being populated with invented measurements. This simulator represents a system without battery storage.
     """
     now = now or datetime.now().astimezone()
     grid_power_w = round(-float(data.get("P", 0.0)), 1)
@@ -160,24 +159,20 @@ def build_fronius_power_flow(data: dict, request: web.Request, now: datetime | N
             "Data": {
                 "Inverters": {
                     "1": {
-                        "Battery_Mode": "normal",
                         "DT": 99,
                         "E_Day": None,
                         "E_Total": None,
                         "E_Year": None,
                         "P": 0,
-                        "SOC": 100,
                     }
                 },
                 "Site": {
                     "BackupMode": False,
-                    "BatteryStandby": True,
                     "E_Day": None,
                     "E_Total": None,
                     "E_Year": None,
                     "Meter_Location": "grid",
                     "Mode": "bidirectional",
-                    "P_Akku": 0.0,
                     "P_Grid": grid_power_w,
                     "P_Load": None,
                     "P_PV": None,
