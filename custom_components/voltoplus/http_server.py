@@ -28,11 +28,13 @@ FRONIUS_API_VERSION_PATH = "/solar_api/GetAPIVersion.cgi"
 FRONIUS_POWER_FLOW_PATH = "/solar_api/v1/GetPowerFlowRealtimeData.fcgi"
 FRONIUS_INVERTER_INFO_PATH = "/solar_api/v1/GetInverterInfo.cgi"
 FRONIUS_ACTIVE_DEVICE_INFO_PATH = "/solar_api/v1/GetActiveDeviceInfo.cgi"
+FRONIUS_INVERTER_REALTIME_PATH = "/solar_api/v1/GetInverterRealtimeData.cgi"
 FRONIUS_PATHS = {
     FRONIUS_API_VERSION_PATH,
     FRONIUS_POWER_FLOW_PATH,
     FRONIUS_INVERTER_INFO_PATH,
     FRONIUS_ACTIVE_DEVICE_INFO_PATH,
+    FRONIUS_INVERTER_REALTIME_PATH,
 }
 KNOWN_PATHS = {API_VALUES_PATH, API_HEALTH_PATH, ALL_PATH, *FRONIUS_PATHS}
 _SENSITIVE_KEY = re.compile(r"(authorization|token|password|secret|cookie|api[_-]?key|credential)", re.I)
@@ -256,17 +258,67 @@ def build_fronius_inverter_info(request: web.Request, now: datetime | None = Non
 def build_fronius_active_device_info(
     request: web.Request, now: datetime | None = None
 ) -> dict:
-    """Build active-device discovery data without inventing hardware identities."""
+    """Advertise the virtual inverter consistently as Fronius device 1."""
     now = now or datetime.now().astimezone()
     device_class = request.query.get("DeviceClass", "System")
+    inverter = {"1": {"DT": 1}}
     if device_class == "System":
-        data = {"Inverter": {}, "Meter": {}}
+        data = {"Inverter": inverter, "Meter": {}}
+    elif device_class == "Inverter":
+        data = inverter
     else:
         data = {}
     return {
         "Body": {"Data": data},
         "Head": _fronius_head(request, now),
     }
+
+
+def _fronius_value(value: float | int, unit: str) -> dict:
+    """Return one Fronius value/unit pair."""
+    return {"Value": round(value, 2), "Unit": unit}
+
+
+def build_fronius_inverter_realtime(
+    data: dict, request: web.Request, now: datetime | None = None
+) -> dict:
+    """Build CommonInverterData for the single virtual inverter (device 1)."""
+    now = now or datetime.now().astimezone()
+    pv_power_w = max(
+        0.0,
+        float(data.get("fronius_pv_power_w", max(0.0, 500.0 + float(data.get("P", 0.0))))),
+    )
+    # The simulator models a balanced three-phase inverter: 400 V line-to-line.
+    ac_voltage_v = 400.0
+    ac_current_a = pv_power_w / (3**0.5 * ac_voltage_v)
+    day_energy_wh = max(0.0, float(data.get("fronius_energy_day_wh", 0.0)))
+    year_energy_wh = max(0.0, float(data.get("fronius_energy_year_wh", 0.0)))
+    total_energy_wh = max(0.0, float(data.get("fronius_energy_total_wh", 0.0)))
+
+    payload = {
+        "Body": {
+            "Data": {
+                "PAC": _fronius_value(round(pv_power_w), "W"),
+                "UAC": _fronius_value(ac_voltage_v, "V"),
+                "IAC": _fronius_value(ac_current_a, "A"),
+                "FAC": _fronius_value(50.0, "Hz"),
+                "DAY_ENERGY": _fronius_value(day_energy_wh, "Wh"),
+                "YEAR_ENERGY": _fronius_value(year_energy_wh, "Wh"),
+                "TOTAL_ENERGY": _fronius_value(total_energy_wh, "Wh"),
+                "DeviceStatus": {
+                    "StatusCode": 7,
+                    "MgmtTimerRemainingTime": -1,
+                    "ErrorCode": 0,
+                    "LEDColor": 2,
+                    "LEDState": 0,
+                    "StateToReset": False,
+                },
+            }
+        },
+        "Head": _fronius_head(request, now),
+    }
+    payload["Head"]["RequestArguments"].setdefault("DeviceClass", "Inverter")
+    return payload
 
 
 class VoltoPlusHttpServer:
@@ -315,6 +367,7 @@ class VoltoPlusHttpServer:
         app.router.add_get(FRONIUS_POWER_FLOW_PATH, self._handle_fronius_power_flow)
         app.router.add_get(FRONIUS_INVERTER_INFO_PATH, self._handle_fronius_inverter_info)
         app.router.add_get(FRONIUS_ACTIVE_DEVICE_INFO_PATH, self._handle_fronius_active_device_info)
+        app.router.add_get(FRONIUS_INVERTER_REALTIME_PATH, self._handle_fronius_inverter_realtime)
         app.router.add_route("*", "/{tail:.*}", self._handle_unknown)
         self._runner = web.AppRunner(app, access_log=None)
         await self._runner.setup()
@@ -485,6 +538,13 @@ class VoltoPlusHttpServer:
     async def _handle_fronius_active_device_info(self, request: web.Request) -> web.Response:
         """Return Fronius active-device discovery information."""
         return self._json_response(build_fronius_active_device_info(request))
+
+    async def _handle_fronius_inverter_realtime(self, request: web.Request) -> web.Response:
+        """Return CommonInverterData for the virtual Fronius inverter."""
+        return self._json_response(
+            build_fronius_inverter_realtime(self.coordinator.data or {}, request),
+            indent=3,
+        )
 
     async def _handle_health(self, request: web.Request) -> web.Response:
         """Return local listener health."""
