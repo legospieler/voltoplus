@@ -378,7 +378,7 @@ class VoltoPlusHttpServer:
         """Start listening for incoming VoltoPlus and Fronius requests."""
         app = web.Application(middlewares=[self._request_logger])
         app.router.add_get(API_VALUES_PATH, self._handle_values)
-        app.router.add_get(ALL_PATH, self._handle_values)
+        app.router.add_get(ALL_PATH, self._handle_all_not_found)
         app.router.add_get(API_HEALTH_PATH, self._handle_health)
         app.router.add_get(FRONIUS_API_VERSION_PATH, self._handle_fronius_api_version)
         app.router.add_get(FRONIUS_POWER_FLOW_PATH, self._handle_fronius_power_flow)
@@ -567,23 +567,29 @@ class VoltoPlusHttpServer:
         """Return local listener health."""
         return web.json_response({"status": "ok", "port": self.port})
 
+    async def _handle_all_not_found(self, request: web.Request) -> web.Response:
+        """Return the Nginx-style 404 response for the legacy /all endpoint."""
+        return self._nginx_not_found(request)
+
     async def _handle_unknown(self, request: web.Request) -> web.Response:
-        """Return the Apache-style HTML 404 page for unknown requests."""
-        host = html.escape(request.host)
-        path = html.escape(request.path)
+        """Return the Nginx-style HTML 404 page for unknown requests."""
+        return self._nginx_not_found(request)
+
+    def _nginx_not_found(self, request: web.Request) -> web.Response:
+        """Build a plain Nginx-style 404 page."""
         body = (
-            '<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">\n'
-            "<html><head>\n<title>404 Not Found</title>\n</head><body>\n"
-            "<h1>Not Found</h1>\n"
-            f"<p>The requested URL {path} was not found on this server.</p>\n"
-            "<hr>\n"
-            f"<address>Apache Server at {host} Port {self.port}</address>\n"
-            "</body></html>\n"
+            "<html>\r\n"
+            "<head><title>404 Not Found</title></head>\r\n"
+            "<body>\r\n"
+            "<center><h1>404 Not Found</h1></center>\r\n"
+            "<hr><center>nginx</center>\r\n"
+            "</body>\r\n"
+            "</html>\r\n"
         )
         return web.Response(
             text=body,
             status=404,
             content_type="text/html",
             charset="utf-8",
-            headers={"Server": "Apache"},
+            headers={"Server": "nginx"},
         )
