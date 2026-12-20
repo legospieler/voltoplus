@@ -1,4 +1,4 @@
-"""Golden-response and protocol diagnostics tests for all simulator interfaces."""
+"""Golden-response and protocol compatibility tests for all simulator interfaces."""
 
 from __future__ import annotations
 
@@ -41,7 +41,6 @@ def test_voltoplus_wire_response_matches_observed_schema() -> None:
         ]
     }
     assert all(isinstance(item["value"], str) for item in payload["json_values"])
-    # The wire payload must remain compact JSON-compatible data, not Python-only values.
     assert json.loads(json.dumps(payload)) == payload
 
 
@@ -87,42 +86,97 @@ def test_fronius_discovery_responses_do_not_fabricate_devices() -> None:
     }
 
 
-def test_victron_modbus_read_request_is_decoded_as_unit_100_register_read() -> None:
-    # FC03, Unit-ID 100, starting at register 820, quantity 3.
-    pdu = bytes.fromhex("03 03 34 00 03")
-    decoded = VoltoPlusModbusServer._decode_pdu(pdu)
+def _decode_signed_register(value: int) -> int:
+    return value - 65536 if value >= 32768 else value
 
-    assert decoded == {
-        "function_name": "Read Holding Registers",
-        "start_address": 820,
-        "quantity_or_value": 3,
+
+def test_victron_modbus_response_maps_feed_in_to_negative_grid_registers() -> None:
+    # Unit-ID 100, FC03, registers 820..822, 2.5 kW synthetic feed-in.
+    request_pdu = bytes.fromhex("03 03 34 00 03")
+    response, details = VoltoPlusModbusServer.build_response(
+        0x1234, 0, 100, request_pdu, {"P": 2500}
+    )
+
+    assert response[:7] == bytes.fromhex("12 34 00 00 00 09 64")
+    assert response[7:9] == bytes.fromhex("03 06")
+    registers = [
+        int.from_bytes(response[index:index + 2], "big")
+        for index in (9, 11, 13)
+    ]
+    assert [_decode_signed_register(value) for value in registers] == [-833, -833, -833]
+    assert details["register_values"] == {
+        "820": -833,
+        "821": -833,
+        "822": -833,
     }
 
 
-def test_victron_listener_is_still_diagnostic_only_and_sends_no_response() -> None:
-    async def exercise_listener() -> None:
-        server = VoltoPlusModbusServer("127.0.0.1", 0)
+def test_victron_grid_registers_reverse_sign_for_grid_import() -> None:
+    # VoltoPlus negative P means import; Victron grid registers are positive.
+    response, _ = VoltoPlusModbusServer.build_response(
+        7, 0, 100, bytes.fromhex("04 03 34 00 03"), {"P": -1200}
+    )
+    registers = [
+        int.from_bytes(response[index:index + 2], "big")
+        for index in (9, 11, 13)
+    ]
+    assert [_decode_signed_register(value) for value in registers] == [400, 400, 400]
+
+
+def test_victron_rejects_unknown_registers_and_all_write_functions() -> None:
+    unknown_register, _ = VoltoPlusModbusServer.build_response(
+        1, 0, 100, bytes.fromhex("03 03 2B 00 01"), {"P": 2500}
+    )
+    assert unknown_register[7:] == bytes.fromhex("83 02")
+
+    write_register, details = VoltoPlusModbusServer.build_response(
+        2, 0, 100, bytes.fromhex("06 03 34 00 7B"), {"P": 2500}
+    )
+    assert write_register[7:] == bytes.fromhex("86 01")
+    assert details["write_rejected"] is True
+
+
+def test_victron_modbus_server_answers_reads_and_never_applies_writes() -> None:
+    async def exercise_server() -> None:
+        coordinator = SimpleNamespace(data={"P": 2500})
+        server = VoltoPlusModbusServer("127.0.0.1", coordinator, 0)
         await server.async_start()
         assert server._server is not None
         port = server._server.sockets[0].getsockname()[1]
 
         reader, writer = await asyncio.open_connection("127.0.0.1", port)
-        # MBAP transaction=1, protocol=0, length=6, Unit-ID=100; FC03 820..822.
-        frame = struct.pack(">HHHB", 1, 0, 6, 100) + bytes.fromhex("03 03 34 00 03")
-        writer.write(frame)
+        read_frame = (
+            struct.pack(">HHHB", 1, 0, 6, 100)
+            + bytes.fromhex("03 03 34 00 03")
+        )
+        writer.write(read_frame)
         await writer.drain()
 
-        try:
-            response = await asyncio.wait_for(reader.read(1), timeout=0.1)
-        except TimeoutError:
-            response = b""
+        response = await asyncio.wait_for(reader.readexactly(15), timeout=1)
+        assert response[:7] == bytes.fromhex("00 01 00 00 00 09 64")
+        assert response[7:9] == bytes.fromhex("03 06")
+        registers = [
+            _decode_signed_register(int.from_bytes(response[index:index + 2], "big"))
+            for index in (9, 11, 13)
+        ]
+        assert registers == [-833, -833, -833]
 
-        assert response == b""
+        # A Modbus write is rejected with Illegal Function and cannot alter P.
+        write_frame = (
+            struct.pack(">HHHB", 2, 0, 6, 100)
+            + bytes.fromhex("06 03 34 00 7B")
+        )
+        writer.write(write_frame)
+        await writer.drain()
+        write_response = await asyncio.wait_for(reader.readexactly(9), timeout=1)
+        assert write_response[7:] == bytes.fromhex("86 01")
+        assert coordinator.data["P"] == 2500
+        assert server.rejected_write_count == 1
+        assert server.response_count == 2
         assert any(
             event.get("ereignis") == "modbus_telegramm"
             and event.get("unit_id") == 100
-            and event.get("details", {}).get("start_address") == 820
-            and event.get("antwort_gesendet") is False
+            and event.get("antwort_gesendet") is True
             for event in server.recent_events
         )
 
@@ -130,4 +184,22 @@ def test_victron_listener_is_still_diagnostic_only_and_sends_no_response() -> No
         await writer.wait_closed()
         await server.async_stop()
 
-    asyncio.run(exercise_listener())
+    asyncio.run(exercise_server())
+
+
+def test_all_three_protocols_share_the_same_virtual_feed_in() -> None:
+    data = {"P": 2500}
+    voltplus = build_values_payload(data)
+    fronius = build_fronius_power_flow(data, SimpleNamespace(query={}))
+    victron, _ = VoltoPlusModbusServer.build_response(
+        9, 0, 100, bytes.fromhex("03 03 34 00 03"), data
+    )
+
+    assert voltplus["json_values"][-1] == {"id": "P", "value": "2500"}
+    assert fronius["Body"]["Data"]["Site"]["P_Grid"] == -2500.0
+    phase_grid_w = [
+        _decode_signed_register(int.from_bytes(victron[index:index + 2], "big"))
+        for index in (9, 11, 13)
+    ]
+    assert phase_grid_w == [-833, -833, -833]
+    assert sum(phase_grid_w) == -2499  # Rounded evenly to whole watts per phase.

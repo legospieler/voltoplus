@@ -127,7 +127,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             f"Cannot bind VoltoPlus endpoint to {bind_address}:{port}: {err}"
         ) from err
 
-    modbus_server = VoltoPlusModbusServer(bind_address)
+    modbus_server = VoltoPlusModbusServer(bind_address, coordinator)
     await modbus_server.async_start()
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {

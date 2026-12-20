@@ -125,7 +125,7 @@ class VoltoPlusHttpDiagnosticsSensor(VoltoPlusEntity, SensorEntity):
 
 
 class VoltoPlusModbusDiagnosticsSensor(VoltoPlusEntity, SensorEntity):
-    """Expose passive Modbus TCP connection and frame diagnostics."""
+    """Expose read-only Victron Modbus TCP connection and frame diagnostics."""
 
     _attr_translation_key = "modbus_requests"
     _attr_icon = "mdi:lan-connect"
@@ -149,7 +149,8 @@ class VoltoPlusModbusDiagnosticsSensor(VoltoPlusEntity, SensorEntity):
             "verbindungen": self.server.connection_count,
             "letzte_20_ereignisse": self.server.recent_events,
             "fehler": self.server.last_error,
-            "antworten_gesendet": 0,
+            "antworten_gesendet": self.server.response_count,
+            "schreibzugriffe_abgewiesen": self.server.rejected_write_count,
         }
 
     async def async_added_to_hass(self) -> None:
