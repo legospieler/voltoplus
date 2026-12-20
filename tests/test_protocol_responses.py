@@ -482,3 +482,17 @@ def test_fronius_smart_meter_phase_power_sums_to_grid_power() -> None:
         meter[f"PowerReal_P_Phase_{phase}"] for phase in (1, 2, 3)
     )
     assert phase_sum == meter["PowerReal_P_Sum"] == -1234.0
+
+
+
+def test_fronius_inverter_realtime_does_not_invent_household_load() -> None:
+    request = SimpleNamespace(query={
+        "Scope": "Device",
+        "DeviceId": "1",
+        "DataCollection": "CommonInverterData",
+    })
+    payload = build_fronius_inverter_realtime({"P": 50}, request)
+    assert payload["Body"]["Data"]["PAC"] == {"Value": 50.0, "Unit": "W"}
+
+    idle_payload = build_fronius_inverter_realtime({"P": 0}, request)
+    assert idle_payload["Body"]["Data"]["PAC"] == {"Value": 0.0, "Unit": "W"}
