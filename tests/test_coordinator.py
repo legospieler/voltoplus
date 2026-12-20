@@ -45,7 +45,7 @@ def test_sollwert_ignores_oekofen_offset_and_subtracts_actual_consumption():
     assert data["P"] == 151
     assert data["p1"] == 151
     assert data["p2"] == data["p3"] == 0
-    assert data["I1"] == -251 / 230
+    assert data["I1"] == -151 / 230
     assert data["I2"] == data["I3"] == 0
 
 
