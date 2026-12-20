@@ -7,7 +7,7 @@ from .const import DOMAIN
 
 
 class VoltoPlusEntity(CoordinatorEntity):
-    """Base entity for VoltoPlus measurements."""
+    """Base entity for the ÖkoFEN EVCC meter simulator."""
 
     _attr_has_entity_name = True
 
@@ -18,9 +18,9 @@ class VoltoPlusEntity(CoordinatorEntity):
         self._suggested_object_id = suggested_object_id
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry_id)},
-            name="VoltoPlus",
-            manufacturer="my-PV (emulated)",
-            model="VoltoPlus API",
+            name="ÖkoFEN EVCC Zähler Simulator",
+            manufacturer="ÖkoFEN / EVCC (simuliert)",
+            model="Virtueller Netz-Zähler",
         )
 
     @property

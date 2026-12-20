@@ -1,4 +1,4 @@
-"""Config flow for VoltoPlus."""
+"""Config flow for the ÖkoFEN EVCC meter simulator."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ def _sensor_entity_selector():
 
 
 class VoltoPlusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Handle the initial VoltoPlus configuration."""
+    """Handle the initial simulator configuration."""
 
     VERSION = 1
 
@@ -36,7 +36,9 @@ class VoltoPlusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             await self.async_set_unique_id("voltoplus_local_simulator")
             self._abort_if_unique_id_configured()
-            return self.async_create_entry(title="VoltoPlus", data=user_input)
+            return self.async_create_entry(
+                title="ÖkoFEN EVCC Zähler Simulator", data=user_input
+            )
 
         schema = vol.Schema(
             {
@@ -60,7 +62,7 @@ class VoltoPlusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class VoltoPlusOptionsFlow(config_entries.OptionsFlow):
-    """Handle VoltoPlus configuration options."""
+    """Handle simulator configuration options."""
 
     async def async_step_init(self, user_input=None):
         """Allow changing listener settings and selected ÖkoFEN entities."""

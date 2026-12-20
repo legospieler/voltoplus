@@ -1,6 +1,6 @@
 {
   "domain": "voltoplus",
-  "name": "VoltoPlus",
+  "name": "ÖkoFEN EVCC Zähler Simulator",
   "codeowners": ["@legospieler"],
   "config_flow": true,
   "documentation": "https://github.com/legospieler/voltoplus",

@@ -2,84 +2,55 @@
   "config": {
     "step": {
       "user": {
-        "title": "VoltoPlus",
-        "description": "Konfiguriert den lokalen HTTP-Endpunkt und wählt die beiden ÖkoFEN-Rückmelde-Entitäten aus.",
+        "title": "ÖkoFEN EVCC Zähler Simulator",
+        "description": "Konfiguriert den Fronius-Solar-API-Endpunkt und wählt die beiden ÖkoFEN-Rückmelde-Entitäten aus.",
         "data": {
           "bind_address": "Bind-Adresse",
           "port": "HTTP-Port",
-          "power2heat_power_entity": "ÖkoFEN Power2Heat-Leistung (Istleistung)",
-          "power_offset_entity": "ÖkoFEN Leistungsoffset"
+          "power2heat_power_entity": "ÖkoFEN Power2Heat-Leistung (gemessener Verbrauch)",
+          "power_offset_entity": "ÖkoFEN Leistungsoffset (Konfigurationswert)"
         }
       }
     },
     "abort": {
-      "already_configured": "VoltoPlus ist bereits eingerichtet."
+      "already_configured": "Der ÖkoFEN EVCC Zähler Simulator ist bereits eingerichtet."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "VoltoPlus konfigurieren",
+        "title": "ÖkoFEN EVCC Zähler Simulator konfigurieren",
         "description": "Bind-Adresse, HTTP-Port und die verwendeten ÖkoFEN-Entitäten.",
         "data": {
           "bind_address": "Bind-Adresse",
           "port": "HTTP-Port",
-          "power2heat_power_entity": "ÖkoFEN Power2Heat-Leistung (Istleistung)",
-          "power_offset_entity": "ÖkoFEN Leistungsoffset"
+          "power2heat_power_entity": "ÖkoFEN Power2Heat-Leistung (gemessener Verbrauch)",
+          "power_offset_entity": "ÖkoFEN Leistungsoffset (Konfigurationswert)"
         }
       }
     }
   },
   "entity": {
     "sensor": {
-      "voltage_l1": {
-        "name": "Spannung U1"
-      },
-      "voltage_l2": {
-        "name": "Spannung U2"
-      },
-      "voltage_l3": {
-        "name": "Spannung U3"
-      },
-      "current_l1": {
-        "name": "Strom I1"
-      },
-      "current_l2": {
-        "name": "Strom I2"
-      },
-      "current_l3": {
-        "name": "Strom I3"
-      },
-      "active_power": {
-        "name": "Wirkleistung P"
-      },
-      "heater_status": {
-        "name": "Heizstab Status"
-      },
-      "http_requests": {
-        "name": "HTTP-Anfragen"
-      },
-      "modbus_requests": {
-        "name": "Modbus TCP Diagnose"
-      }
+      "voltage_l1": {"name": "Netzspannung Phase L1"},
+      "voltage_l2": {"name": "Netzspannung Phase L2"},
+      "voltage_l3": {"name": "Netzspannung Phase L3"},
+      "current_l1": {"name": "Netzstrom Phase L1"},
+      "current_l2": {"name": "Netzstrom Phase L2"},
+      "current_l3": {"name": "Netzstrom Phase L3"},
+      "active_power": {"name": "Simulierte Netzleistung"},
+      "heater_status": {"name": "ÖkoFEN Heizstatus (EVCC)"},
+      "http_requests": {"name": "Fronius API-Anfragen"}
     },
     "binary_sensor": {
-      "heater_enabled": {
-        "name": "Heizstab freigegeben"
-      }
+      "heater_enabled": {"name": "Heizstab-Freigabe Rückmeldung"}
     },
     "switch": {
-      "heater_enable": {
-        "name": "Heizstab Freigabe"
-      }
+      "heater_enable": {"name": "Heizstab-Steuerung freigeben"}
     },
     "number": {
-      "heater_max_current": {
-        "name": "Heizstrom EVCC Sollwert"
-      },
-      "additional_power_offset": {
-        "name": "Zusätzlicher Leistungsoffset"
-      }
+      "heater_max_current": {"name": "EVCC Heizstrom-Sollwert"},
+      "additional_power_offset": {"name": "Zusätzlicher Leistungs-Offset"}
     }
   }
 }
