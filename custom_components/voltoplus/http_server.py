@@ -15,7 +15,6 @@ from urllib.parse import parse_qsl
 
 from aiohttp import web
 from homeassistant.core import HomeAssistant
-from homeassistant.util import dt as dt_util
 
 from .const import API_HEALTH_PATH, API_VALUES_PATH
 
@@ -92,7 +91,15 @@ def _wire_number(value: float | int, multiplier: int = 1) -> str:
 
 def build_values_payload(data: dict, now: datetime | None = None) -> dict:
     """Build the complete observed 18-field VoltoPlus values response."""
-    now = now or dt_util.now()
+    if now is None:
+        # Keep the protocol module importable in its lightweight unit-test
+        # environment while using Home Assistant's configured timezone at runtime.
+        try:
+            from homeassistant.util import dt as dt_util
+        except ImportError:
+            now = datetime.now().astimezone()
+        else:
+            now = dt_util.now()
     values = [
         {"id": "U1", "value": _wire_number(data.get("U1", 230.0), 100)},
         {"id": "U2", "value": _wire_number(data.get("U2", 230.0), 100)},
