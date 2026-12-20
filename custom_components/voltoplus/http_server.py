@@ -89,6 +89,29 @@ def _wire_number(value: float | int, multiplier: int = 1) -> str:
     return str(int(round(float(value) * multiplier)))
 
 
+def _format_fronius_json(value, level: int = 0) -> str:
+    """Format Fronius objects with non-empty braces on separate lines."""
+    indent = " " * (3 * level)
+    child_indent = " " * (3 * (level + 1))
+    if isinstance(value, dict):
+        if not value:
+            return "{}"
+        lines = ["{"]
+        for key, item in value.items():
+            key_text = json.dumps(str(key), ensure_ascii=False)
+            if isinstance(item, dict) and item:
+                lines.append(f"{child_indent}{key_text} :")
+                lines.append(_format_fronius_json(item, level + 1))
+            else:
+                item_text = json.dumps(
+                    item, ensure_ascii=False, separators=(",", ": ")
+                )
+                lines.append(f"{child_indent}{key_text} : {item_text}")
+        lines.append(f"{indent}}}")
+        return "\\n".join(lines)
+    return json.dumps(value, ensure_ascii=False)
+
+
 def build_values_payload(data: dict, now: datetime | None = None) -> dict:
     """Build the complete VoltoPlus values response including per-phase power."""
     if now is None:
@@ -408,12 +431,17 @@ class VoltoPlusHttpServer:
 
     def _json_response(self, payload: dict, *, indent: int | None = None) -> web.Response:
         """Serialize a JSON response with local API headers."""
-        body = json.dumps(
-            payload,
-            ensure_ascii=False,
-            indent=indent,
-            separators=None if indent is not None else (",", ":"),
-        ).encode("utf-8")
+        serialized = (
+            _format_fronius_json(payload)
+            if indent == 3
+            else json.dumps(
+                payload,
+                ensure_ascii=False,
+                indent=indent,
+                separators=None if indent is not None else (",", ":"),
+            )
+        )
+        body = serialized.encode("utf-8")
         return web.Response(
             body=body,
             content_type="application/json",
