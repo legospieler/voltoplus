@@ -374,3 +374,17 @@ def test_all_three_protocols_share_the_same_virtual_feed_in() -> None:
     ]
     assert phase_grid_w == [-833, -833, -833]
     assert sum(phase_grid_w) == -2499
+
+
+def test_legacy_all_endpoint_returns_nginx_style_404() -> None:
+    server = VoltoPlusHttpServer(
+        SimpleNamespace(), SimpleNamespace(data={}), "127.0.0.1", 0
+    )
+    response = asyncio.run(server._handle_all_not_found(SimpleNamespace()))
+    body = response.body.decode("utf-8")
+
+    assert response.status == 404
+    assert response.content_type == "text/html"
+    assert response.headers["Server"] == "nginx"
+    assert "<title>404 Not Found</title>" in body
+    assert "<center>nginx</center>" in body
