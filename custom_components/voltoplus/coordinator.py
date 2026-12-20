@@ -143,14 +143,9 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
         # Clamp only the final simulated feed-in; never clamp the intermediate
         # EVCC-minus-consumption balance before adding the requested offset.
         power = max(0.0, virtual_surplus - self._get_power2heat_power())
-        # EVCC current is the total three-phase current. The API exposes
-        # per-phase currents, so divide the total simulated power by all
-        # three phases and by the phase voltage.
-        current = (
-            0.0
-            if power == 0.0
-            else -power / (3.0 * DEFAULT_VOLTAGE_V)
-        )
+        # The complete simulated feed-in is assigned to L1 only.
+        # L2 and L3 remain inactive (zero current and power).
+        current_l1 = 0.0 if power == 0.0 else -power / DEFAULT_VOLTAGE_V
 
         # Model a small, steady household load while exporting. When importing,
         # the grid supplies the complete load. This gives the Fronius API a
@@ -188,13 +183,13 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
             "U1": DEFAULT_VOLTAGE_V,
             "U2": DEFAULT_VOLTAGE_V,
             "U3": DEFAULT_VOLTAGE_V,
-            "I1": current,
-            "I2": current,
-            "I3": current,
+            "I1": current_l1,
+            "I2": 0.0,
+            "I3": 0.0,
             "P": power,
-            "p1": power / 3.0,
-            "p2": power / 3.0,
-            "p3": power / 3.0,
+            "p1": power,
+            "p2": 0.0,
+            "p3": 0.0,
             "heater_status": "C" if self._is_heating() else "B",
             "energy_import_kwh": self._rvs_energy_counter / 10.0,
             "energy_export_kwh": self._fwd_energy_counter / 10.0,

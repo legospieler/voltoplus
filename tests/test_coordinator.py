@@ -40,9 +40,10 @@ def test_sollwert_adds_oekofen_offset_and_subtracts_actual_consumption():
     # 0.7 A EVCC total * 230 V = 161 W.
     # 161 W surplus - 60 W actual load + 100 W control offset = 201 W.
     assert data["P"] == 201
-    assert data["p1"] == data["p2"] == data["p3"] == 67
-    expected_phase_current = -67 / 230
-    assert data["I1"] == data["I2"] == data["I3"] == expected_phase_current
+    assert data["p1"] == 201
+    assert data["p2"] == data["p3"] == 0
+    assert data["I1"] == -201 / 230
+    assert data["I2"] == data["I3"] == 0
 
 
 def test_sollwert_is_clamped_after_all_components_are_applied():
