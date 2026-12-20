@@ -1,10 +1,9 @@
-"""Golden-response and protocol compatibility tests for all simulator interfaces."""
+"""Golden-response tests for the Fronius Solar API compatibility interface."""
 
 from __future__ import annotations
 
 import asyncio
 import json
-import struct
 from types import SimpleNamespace
 
 from custom_components.voltoplus.http_server import (
@@ -17,6 +16,34 @@ from custom_components.voltoplus.http_server import (
 )
 
 
+
+
+def test_non_fronius_protocol_paths_are_not_served() -> None:
+    async def exercise() -> None:
+        from aiohttp import ClientSession
+
+        server = VoltoPlusHttpServer(
+            SimpleNamespace(),
+            SimpleNamespace(data={"P": 0}),
+            "127.0.0.1",
+            0,
+        )
+        await server.async_start()
+        assert server._runner is not None
+        site = next(iter(server._runner.sites))
+        port = site._server.sockets[0].getsockname()[1]
+        async with ClientSession() as session:
+            for path in ("/api/v1/values", "/health", "/all"):
+                async with session.get(f"http://127.0.0.1:{port}{path}") as response:
+                    assert response.status == 404
+            async with session.get(
+                f"http://127.0.0.1:{port}/solar_api/GetAPIVersion.cgi"
+            ) as response:
+                assert response.status == 200
+                assert (await response.json())["APIVersion"] == 1
+        await server.async_stop()
+
+    asyncio.run(exercise())
 
 
 def test_fronius_powerflow_returns_coherent_meter_data_without_battery() -> None:
@@ -164,10 +191,6 @@ def test_fronius_common_inverter_data_matches_value_unit_schema() -> None:
         "DeviceClass": "Inverter",
     }
     assert json.loads(json.dumps(payload)) == payload
-
-
-def _decode_signed_register(value: int) -> int:
-    return value - 65536 if value >= 32768 else value
 
 
 
