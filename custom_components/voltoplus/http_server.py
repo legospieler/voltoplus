@@ -146,26 +146,44 @@ def _fronius_head(request: web.Request, now: datetime) -> dict:
 
 
 def build_fronius_power_flow(data: dict, request: web.Request, now: datetime | None = None) -> dict:
-    """Build Fronius PowerFlow data from measurements available in this simulator.
+    """Build a Fronius Solar API V1 PowerFlow response.
 
-    VoltoPlus P is positive for feed-in; Fronius P_Grid is positive for grid import.
-    Therefore the sign is inverted. Other PowerFlow channels are intentionally
-    omitted until the integration has corresponding measured source entities.
+    The simulator only has a synthetic net-grid measurement, not independent
+    PV/load/storage telemetry. Unknown channels therefore remain null rather
+    than being populated with invented measurements. This simulator represents a system without battery storage.
     """
     now = now or datetime.now().astimezone()
-    grid_power_w = -float(data.get("P", 0.0))
+    grid_power_w = round(-float(data.get("P", 0.0)), 1)
     return {
         "Body": {
             "Data": {
+                "Inverters": {
+                    "1": {
+                        "DT": 99,
+                        "E_Day": None,
+                        "E_Total": None,
+                        "E_Year": None,
+                        "P": 0,
+                    }
+                },
                 "Site": {
-                    "P_Grid": round(grid_power_w, 1),
-                }
+                    "BackupMode": False,
+                    "E_Day": None,
+                    "E_Total": None,
+                    "E_Year": None,
+                    "Meter_Location": "grid",
+                    "Mode": "bidirectional",
+                    "P_Grid": grid_power_w,
+                    "P_Load": None,
+                    "P_PV": None,
+                    "rel_Autonomy": None,
+                    "rel_SelfConsumption": None,
+                },
+                "Version": "12",
             }
         },
         "Head": _fronius_head(request, now),
-        "Version": "12",
     }
-
 
 def build_fronius_inverter_info(request: web.Request, now: datetime | None = None) -> dict:
     """Build the Fronius inverter discovery response.
