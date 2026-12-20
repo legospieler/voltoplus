@@ -89,6 +89,34 @@ def _wire_number(value: float | int, multiplier: int = 1) -> str:
     return str(int(round(float(value) * multiplier)))
 
 
+def _format_fronius_json(value, level: int = 0) -> str:
+    """Format Fronius objects with non-empty braces on separate lines."""
+    indent = " " * (3 * level)
+    if not isinstance(value, dict):
+        return json.dumps(value, ensure_ascii=False)
+    if not value:
+        return f"{indent}{{}}"
+
+    lines = [f"{indent}{{"]
+    items = list(value.items())
+    for index, (key, item) in enumerate(items):
+        child_indent = " " * (3 * (level + 1))
+        key_text = json.dumps(str(key), ensure_ascii=False)
+        is_last = index == len(items) - 1
+        if isinstance(item, dict) and item:
+            lines.append(f"{child_indent}{key_text} :")
+            nested_lines = _format_fronius_json(item, level + 1).splitlines()
+            if not is_last:
+                nested_lines[-1] += ","
+            lines.extend(nested_lines)
+        else:
+            item_text = json.dumps(item, ensure_ascii=False, separators=(",", ": "))
+            suffix = "" if is_last else ","
+            lines.append(f"{child_indent}{key_text} : {item_text}{suffix}")
+    lines.append(f"{indent}}}")
+    return "\n".join(lines)
+
+
 def build_values_payload(data: dict, now: datetime | None = None) -> dict:
     """Build the complete VoltoPlus values response including per-phase power."""
     if now is None:
@@ -182,18 +210,18 @@ def build_fronius_power_flow(data: dict, request: web.Request, now: datetime | N
                 "Inverters": {
                     "1": {
                         "DT": 1,
-                        "E_Day": energy_day_wh,
+                        "E_Day": None,
                         "E_Total": energy_total_wh,
-                        "E_Year": energy_year_wh,
+                        "E_Year": None,
                         "P": int(round(pv_power_w)),
                     }
                 },
                 "SecondaryMeters": {},
                 "Site": {
                     "BackupMode": False,
-                    "E_Day": energy_day_wh,
+                    "E_Day": None,
                     "E_Total": energy_total_wh,
-                    "E_Year": energy_year_wh,
+                    "E_Year": None,
                     "Meter_Location": "grid",
                     "Mode": "bidirectional",
                     "P_Grid": grid_power_w,
@@ -408,12 +436,17 @@ class VoltoPlusHttpServer:
 
     def _json_response(self, payload: dict, *, indent: int | None = None) -> web.Response:
         """Serialize a JSON response with local API headers."""
-        body = json.dumps(
-            payload,
-            ensure_ascii=False,
-            indent=indent,
-            separators=None if indent is not None else (",", ":"),
-        ).encode("utf-8")
+        serialized = (
+            _format_fronius_json(payload)
+            if indent == 3
+            else json.dumps(
+                payload,
+                ensure_ascii=False,
+                indent=indent,
+                separators=None if indent is not None else (",", ":"),
+            )
+        )
+        body = serialized.encode("utf-8")
         return web.Response(
             body=body,
             content_type="application/json",

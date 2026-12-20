@@ -123,9 +123,9 @@ def test_fronius_powerflow_returns_coherent_meter_data_without_battery() -> None
 
     assert site == {
         "BackupMode": False,
-        "E_Day": 1850.0,
+        "E_Day": None,
         "E_Total": 6850000.0,
-        "E_Year": 1250000.0,
+        "E_Year": None,
         "Meter_Location": "grid",
         "Mode": "bidirectional",
         "P_Grid": -2500.0,
@@ -136,9 +136,9 @@ def test_fronius_powerflow_returns_coherent_meter_data_without_battery() -> None
     }
     assert inverter == {
         "DT": 1,
-        "E_Day": 1850.0,
+        "E_Day": None,
         "E_Total": 6850000.0,
-        "E_Year": 1250000.0,
+        "E_Year": None,
         "P": 3000,
     }
     assert data["SecondaryMeters"] == {}
@@ -148,8 +148,10 @@ def test_fronius_powerflow_returns_coherent_meter_data_without_battery() -> None
     assert "BatteryStandby" not in site
     assert "SOC" not in inverter
     assert "Battery_Mode" not in inverter
-    assert all(value is not None for value in site.values())
-    assert all(value is not None for value in inverter.values())
+    assert site["E_Day"] is None
+    assert site["E_Year"] is None
+    assert inverter["E_Day"] is None
+    assert inverter["E_Year"] is None
 
     imported_site = grid_import["Body"]["Data"]["Site"]
     assert imported_site["P_Grid"] == 1200.0
@@ -178,9 +180,10 @@ def test_fronius_powerflow_http_json_uses_observed_pretty_format() -> None:
     )
     body = response.body.decode("utf-8")
 
-    assert body.startswith('{\n   "Body"')
-    assert '\n         "Inverters"' in body
-    assert '\n               "DT": 1' in body
+    assert body.startswith('{\n   "Body" :\n   {\n      "Data" :\n      {')
+    assert '\n         "Inverters" :\n         {' in body
+    assert '\n               "DT" : 1' in body
+    assert '"SecondaryMeters" : {}' in body
     assert json.loads(body) == payload
 
 
