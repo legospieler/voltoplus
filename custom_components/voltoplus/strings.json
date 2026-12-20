@@ -32,51 +32,26 @@
   },
   "entity": {
     "sensor": {
-      "voltage_l1": {
-        "name": "Spannung U1"
-      },
-      "voltage_l2": {
-        "name": "Spannung U2"
-      },
-      "voltage_l3": {
-        "name": "Spannung U3"
-      },
-      "current_l1": {
-        "name": "Strom I1"
-      },
-      "current_l2": {
-        "name": "Strom I2"
-      },
-      "current_l3": {
-        "name": "Strom I3"
-      },
-      "active_power": {
-        "name": "Wirkleistung P"
-      },
-      "heater_status": {
-        "name": "Heizstab Status"
-      },
-      "http_requests": {
-        "name": "HTTP-Anfragen"
-      },
-      "modbus_requests": {
-        "name": "Modbus TCP Diagnose"
-      }
+      "voltage_l1": {"name": "Spannung U1"},
+      "voltage_l2": {"name": "Spannung U2"},
+      "voltage_l3": {"name": "Spannung U3"},
+      "current_l1": {"name": "Strom I1"},
+      "current_l2": {"name": "Strom I2"},
+      "current_l3": {"name": "Strom I3"},
+      "active_power": {"name": "Wirkleistung P"},
+      "heater_status": {"name": "Heizstab Status"},
+      "http_requests": {"name": "HTTP-Anfragen"},
+      "modbus_requests": {"name": "Modbus TCP Diagnose"}
     },
     "binary_sensor": {
-      "heater_enabled": {
-        "name": "Heizstab freigegeben"
-      }
+      "heater_enabled": {"name": "Heizstab freigegeben"}
     },
     "switch": {
-      "heater_enable": {
-        "name": "Heizstab Freigabe"
-      }
+      "heater_enable": {"name": "Heizstab Freigabe"}
     },
     "number": {
-      "heater_max_current": {
-        "name": "Heizstrom EVCC Sollwert"
-      }
+      "heater_max_current": {"name": "Heizstrom EVCC Sollwert"},
+      "additional_power_offset": {"name": "Zusätzlicher Leistungsoffset"}
     }
   }
 }
