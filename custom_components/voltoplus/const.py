@@ -15,9 +15,8 @@ DEFAULT_PORT = 80
 DEFAULT_MODBUS_PORT = 502
 DEFAULT_VOLTAGE_V = 230.0
 DEFAULT_HEATER_MAX_CURRENT_A = 13.0
-# EVCC supplies the total current shared across all three phases. Convert it
-# to total power using one phase voltage; the coordinator then reports one
-# third of the total current and power on each phase.
+# EVCC supplies the total current. Convert it to total power using one
+# phase voltage; all simulated power is reported on L1 only.
 HEATER_POWER_PER_AMP_W = DEFAULT_VOLTAGE_V
 UPDATE_INTERVAL = timedelta(seconds=5)
 
