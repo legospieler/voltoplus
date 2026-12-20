@@ -44,6 +44,10 @@ update_coordinator = types.ModuleType("homeassistant.helpers.update_coordinator"
 
 
 class DataUpdateCoordinator:  # noqa: D101
+    @classmethod
+    def __class_getitem__(cls, item):
+        return cls
+
     def __init__(self, hass, **kwargs):
         self.hass = hass
         self.data = None
