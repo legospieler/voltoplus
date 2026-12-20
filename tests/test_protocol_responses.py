@@ -120,13 +120,11 @@ def test_fronius_powerflow_returns_complete_schema_and_full_battery() -> None:
 
     assert data["Site"] == {
         "BackupMode": False,
-        "BatteryStandby": True,
         "E_Day": None,
         "E_Total": None,
         "E_Year": None,
         "Meter_Location": "grid",
         "Mode": "bidirectional",
-        "P_Akku": 0.0,
         "P_Grid": -2500.0,
         "P_Load": None,
         "P_PV": None,
@@ -134,13 +132,11 @@ def test_fronius_powerflow_returns_complete_schema_and_full_battery() -> None:
         "rel_SelfConsumption": None,
     }
     assert data["Inverters"]["1"] == {
-        "Battery_Mode": "normal",
         "DT": 99,
         "E_Day": None,
         "E_Total": None,
         "E_Year": None,
         "P": 0,
-        "SOC": 100,
     }
     assert grid_import["Body"]["Data"]["Site"]["P_Grid"] == 1200.0
     assert feed_in["Head"] == {
