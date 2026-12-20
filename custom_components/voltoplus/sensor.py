@@ -42,9 +42,6 @@ async def async_setup_entry(
             ),
             VoltoPlusHeaterStatusSensor(coordinator, entry.entry_id),
             VoltoPlusHttpDiagnosticsSensor(server, coordinator, entry.entry_id),
-            VoltoPlusModbusDiagnosticsSensor(
-                runtime["modbus_server"], coordinator, entry.entry_id
-            ),
         ]
     )
 
@@ -121,44 +118,4 @@ class VoltoPlusHttpDiagnosticsSensor(VoltoPlusEntity, SensorEntity):
     async def async_will_remove_from_hass(self) -> None:
         """Remove the HTTP listener callback."""
         self.server.remove_request_listener(self.async_write_ha_state)
-        await super().async_will_remove_from_hass()
-
-
-class VoltoPlusModbusDiagnosticsSensor(VoltoPlusEntity, SensorEntity):
-    """Expose read-only Victron Modbus TCP connection and frame diagnostics."""
-
-    _attr_translation_key = "modbus_requests"
-    _attr_icon = "mdi:lan-connect"
-
-    def __init__(self, server, coordinator, entry_id: str) -> None:
-        super().__init__(coordinator, entry_id, "voltoplus_modbus_requests")
-        self.server = server
-        self._attr_unique_id = f"{entry_id}_modbus_requests"
-
-    @property
-    def native_value(self) -> int:
-        """Return the number of Modbus telegrams received since setup."""
-        return self.server.telegram_count
-
-    @property
-    def extra_state_attributes(self) -> dict:
-        """Return listener status and recent connection/frame events."""
-        return {
-            "listener_aktiv": self.server.listening,
-            "port": self.server.port,
-            "verbindungen": self.server.connection_count,
-            "letzte_20_ereignisse": self.server.recent_events,
-            "fehler": self.server.last_error,
-            "antworten_gesendet": self.server.response_count,
-            "schreibzugriffe_abgewiesen": self.server.rejected_write_count,
-        }
-
-    async def async_added_to_hass(self) -> None:
-        """Refresh immediately whenever a Modbus event is recorded."""
-        await super().async_added_to_hass()
-        self.server.add_listener(self.async_write_ha_state)
-
-    async def async_will_remove_from_hass(self) -> None:
-        """Unregister the diagnostic callback."""
-        self.server.remove_listener(self.async_write_ha_state)
         await super().async_will_remove_from_hass()
