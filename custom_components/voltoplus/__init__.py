@@ -1,4 +1,4 @@
-"""VoltoPlus integration."""
+"""ÖkoFEN EVCC Zähler Simulator integration."""
 
 from __future__ import annotations
 
@@ -23,6 +23,8 @@ from .coordinator import VoltoPlusCoordinator
 from .http_server import VoltoPlusHttpServer
 
 _LOGGER = logging.getLogger(__name__)
+
+INTEGRATION_NAME = "ÖkoFEN EVCC Zähler Simulator"
 
 _OBSOLETE_ENTITY_KEYS = {
     "energy_import",
@@ -94,7 +96,10 @@ def _migrate_entity_ids(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up the VoltoPlus HTTP endpoint and calculated measurements."""
+    """Set up the simulated meter and its Fronius Solar API endpoint."""
+    if entry.title != INTEGRATION_NAME:
+        hass.config_entries.async_update_entry(entry, title=INTEGRATION_NAME)
+
     _remove_obsolete_entities(hass, entry)
     _migrate_entity_ids(hass, entry)
 
@@ -124,7 +129,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await server.async_start()
     except OSError as err:
         raise ConfigEntryNotReady(
-            f"Cannot bind VoltoPlus endpoint to {bind_address}:{port}: {err}"
+            f"Cannot bind Fronius Solar API endpoint to {bind_address}:{port}: {err}"
         ) from err
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
