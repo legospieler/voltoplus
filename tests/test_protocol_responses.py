@@ -96,8 +96,9 @@ def test_voltoplus_missing_values_use_complete_schema_defaults() -> None:
         "date_time",
     ]
     assert [item["value"] for item in values[:-1]] == [
-        "23000", "23000", "23000", "0", "0", "0", "0", "0", "0",
-        "0", "0", "0", "0", "0", "0", "1", "2",
+        "23000", "23000", "23000",
+        "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0",
+        "0", "0", "1", "2",
     ]
     assert values[-1]["value"] == {
         "year": 2026, "month": 1, "day": 2,
