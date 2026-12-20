@@ -197,7 +197,7 @@ def test_fronius_discovery_advertises_virtual_inverter_one() -> None:
     assert build_fronius_active_device_info(system_request)["Body"] == {
         "Data": {
             "Inverter": {"1": {"DT": 1}},
-            "Meter": {"0": {"DT": -1}},
+            "Meter": {"0": {"DT": -1, "Serial": "00000000"}},
             "Ohmpilot": {},
             "Storage": {"0": {"DT": -1}},
         }
