@@ -32,8 +32,8 @@ def test_voltoplus_wire_response_matches_complete_observed_schema() -> None:
             "p1": 135,
             "p2": 135,
             "p3": 135,
-            "fwdEn": 3356,
-            "rvsEn": 540,
+            "fwdEn": 3358,
+            "rvsEn": 541,
             "LEDS": 1,
             "LEDP": 2,
         },
@@ -52,8 +52,8 @@ def test_voltoplus_wire_response_matches_complete_observed_schema() -> None:
             {"id": "p1", "value": "135"},
             {"id": "p2", "value": "135"},
             {"id": "p3", "value": "135"},
-            {"id": "fwdEn", "value": "3356"},
-            {"id": "rvsEn", "value": "540"},
+            {"id": "fwdEn", "value": "3358"},
+            {"id": "rvsEn", "value": "541"},
             {"id": "AO1", "value": "0"},
             {"id": "AO2", "value": "0"},
             {"id": "my-PV1", "value": "0"},
@@ -97,8 +97,8 @@ def test_voltoplus_missing_values_use_complete_schema_defaults() -> None:
     ]
     assert [item["value"] for item in values[:-1]] == [
         "23000", "23000", "23000",
-        "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0",
-        "0", "0", "1", "2",
+        "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "3358", "541",
+        "0", "0", "0", "0", "0", "1", "2",
     ]
     assert values[-1]["value"] == {
         "year": 2026, "month": 1, "day": 2,
