@@ -74,13 +74,35 @@ def test_sollwert_is_clamped_after_all_components_are_applied():
     assert data["p2"] == data["p3"] == 0
 
 
-def test_sollwert_is_zero_when_all_components_result_in_negative_power():
+def test_negative_voltoplus_power_represents_positive_grid_import():
+    coordinator = _coordinator(
+        offset_w=0, actual_power_w=3000, additional_offset_w=0
+    )
+    coordinator.heater_target_current_a = 2000 / 230
+
+    data = asyncio.run(coordinator._async_update_data())
+
+    # EVCC requests 2000 W while ÖkoFEN still consumes 3000 W:
+    # VoltoPlus must report 1000 W grid import, not clamp the value to zero.
+    assert data["P"] == -1000
+    assert data["p1"] == -1000
+    assert data["p2"] == data["p3"] == 0
+    assert data["I1"] == 1000 / 230
+    assert data["I2"] == data["I3"] == 0
+    assert data["fronius_load_power_w"] == 1000
+    assert data["fronius_pv_power_w"] == 0
+
+
+def test_negative_power_is_preserved_when_actual_consumption_exceeds_virtual_surplus():
     coordinator = _coordinator(
         offset_w=100, actual_power_w=400, additional_offset_w=-50
     )
 
     data = asyncio.run(coordinator._async_update_data())
 
-    assert data["P"] == 0
-    assert data["p1"] == data["p2"] == data["p3"] == 0
-    assert data["I1"] == data["I2"] == data["I3"] == 0
+    # 161 W + 100 W - 50 W - 400 W = -189 W (grid import).
+    assert data["P"] == -189
+    assert data["p1"] == -189
+    assert data["p2"] == data["p3"] == 0
+    assert data["I1"] == 189 / 230
+    assert data["I2"] == data["I3"] == 0
