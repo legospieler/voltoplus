@@ -90,7 +90,16 @@ def _wire_number(value: float | int, multiplier: int = 1) -> str:
 
 
 def build_values_payload(data: dict, now: datetime | None = None) -> dict:
-    """Build the observed VoltoPlus values response."""
+    """Build the complete observed 18-field VoltoPlus values response."""
+    if now is None:
+        # Keep the protocol module importable in its lightweight unit-test
+        # environment while using Home Assistant's configured timezone at runtime.
+        try:
+            from homeassistant.util import dt as dt_util
+        except ImportError:
+            now = datetime.now().astimezone()
+        else:
+            now = dt_util.now()
     values = [
         {"id": "U1", "value": _wire_number(data.get("U1", 230.0), 100)},
         {"id": "U2", "value": _wire_number(data.get("U2", 230.0), 100)},
@@ -99,6 +108,27 @@ def build_values_payload(data: dict, now: datetime | None = None) -> dict:
         {"id": "I2", "value": _wire_number(data.get("I2", 0.0), 1000)},
         {"id": "I3", "value": _wire_number(data.get("I3", 0.0), 1000)},
         {"id": "P", "value": _wire_number(data.get("P", 0.0))},
+        {"id": "fwdEn", "value": _wire_number(data.get("fwdEn", 0))},
+        {"id": "rvsEn", "value": _wire_number(data.get("rvsEn", 0))},
+        {"id": "AO1", "value": _wire_number(data.get("AO1", 0))},
+        {"id": "AO2", "value": _wire_number(data.get("AO2", 0))},
+        {"id": "my-PV1", "value": _wire_number(data.get("my-PV1", 0))},
+        {"id": "abl1", "value": _wire_number(data.get("abl1", 0))},
+        {"id": "DO1", "value": _wire_number(data.get("DO1", 0))},
+        {"id": "DO2", "value": _wire_number(data.get("DO2", 0))},
+        {"id": "LEDS", "value": _wire_number(data.get("LEDS", 1))},
+        {"id": "LEDP", "value": _wire_number(data.get("LEDP", 2))},
+        {
+            "id": "date_time",
+            "value": {
+                "year": now.year,
+                "month": now.month,
+                "day": now.day,
+                "hour": now.hour,
+                "minute": now.minute,
+                "second": now.second,
+            },
+        },
     ]
     return {"json_values": values}
 

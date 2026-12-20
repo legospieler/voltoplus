@@ -16,7 +16,10 @@ from custom_components.voltoplus.http_server import (
 from custom_components.voltoplus.modbus_server import VoltoPlusModbusServer
 
 
-def test_voltoplus_wire_response_matches_observed_schema() -> None:
+def test_voltoplus_wire_response_matches_complete_observed_schema() -> None:
+    from datetime import datetime, timezone
+
+    now = datetime(2026, 12, 19, 5, 19, 53, tzinfo=timezone.utc)
     payload = build_values_payload(
         {
             "U1": 229.28,
@@ -26,7 +29,12 @@ def test_voltoplus_wire_response_matches_observed_schema() -> None:
             "I2": 1.44,
             "I3": 0.921,
             "P": 405,
-        }
+            "fwdEn": 3356,
+            "rvsEn": 540,
+            "LEDS": 1,
+            "LEDP": 2,
+        },
+        now,
     )
 
     assert payload == {
@@ -38,23 +46,56 @@ def test_voltoplus_wire_response_matches_observed_schema() -> None:
             {"id": "I2", "value": "1440"},
             {"id": "I3", "value": "921"},
             {"id": "P", "value": "405"},
+            {"id": "fwdEn", "value": "3356"},
+            {"id": "rvsEn", "value": "540"},
+            {"id": "AO1", "value": "0"},
+            {"id": "AO2", "value": "0"},
+            {"id": "my-PV1", "value": "0"},
+            {"id": "abl1", "value": "0"},
+            {"id": "DO1", "value": "0"},
+            {"id": "DO2", "value": "0"},
+            {"id": "LEDS", "value": "1"},
+            {"id": "LEDP", "value": "2"},
+            {
+                "id": "date_time",
+                "value": {
+                    "year": 2026,
+                    "month": 12,
+                    "day": 19,
+                    "hour": 5,
+                    "minute": 19,
+                    "second": 53,
+                },
+            },
         ]
     }
-    assert all(isinstance(item["value"], str) for item in payload["json_values"])
+    assert all(
+        isinstance(item["value"], str)
+        for item in payload["json_values"]
+        if item["id"] != "date_time"
+    )
     assert json.loads(json.dumps(payload)) == payload
 
 
-def test_voltoplus_missing_values_use_documented_defaults() -> None:
-    assert build_values_payload({}) == {
-        "json_values": [
-            {"id": "U1", "value": "23000"},
-            {"id": "U2", "value": "23000"},
-            {"id": "U3", "value": "23000"},
-            {"id": "I1", "value": "0"},
-            {"id": "I2", "value": "0"},
-            {"id": "I3", "value": "0"},
-            {"id": "P", "value": "0"},
-        ]
+def test_voltoplus_missing_values_use_complete_schema_defaults() -> None:
+    from datetime import datetime, timezone
+
+    payload = build_values_payload(
+        {}, datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
+    )
+    values = payload["json_values"]
+    assert [item["id"] for item in values] == [
+        "U1", "U2", "U3", "I1", "I2", "I3", "P", "fwdEn", "rvsEn",
+        "AO1", "AO2", "my-PV1", "abl1", "DO1", "DO2", "LEDS", "LEDP",
+        "date_time",
+    ]
+    assert [item["value"] for item in values[:-1]] == [
+        "23000", "23000", "23000", "0", "0", "0", "0", "0", "0",
+        "0", "0", "0", "0", "0", "0", "1", "2",
+    ]
+    assert values[-1]["value"] == {
+        "year": 2026, "month": 1, "day": 2,
+        "hour": 3, "minute": 4, "second": 5,
     }
 
 
@@ -195,7 +236,9 @@ def test_all_three_protocols_share_the_same_virtual_feed_in() -> None:
         9, 0, 100, bytes.fromhex("03 03 34 00 03"), data
     )
 
-    assert voltplus["json_values"][-1] == {"id": "P", "value": "2500"}
+    voltplus_values = {item["id"]: item["value"] for item in voltplus["json_values"]}
+    assert voltplus_values["P"] == "2500"
+    assert voltplus["json_values"][-1]["id"] == "date_time"
     assert fronius["Body"]["Data"]["Site"]["P_Grid"] == -2500.0
     phase_grid_w = [
         _decode_signed_register(int.from_bytes(victron[index:index + 2], "big"))
