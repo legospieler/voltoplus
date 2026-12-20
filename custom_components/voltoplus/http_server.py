@@ -146,13 +146,11 @@ def _fronius_head(request: web.Request, now: datetime) -> dict:
 
 
 def build_fronius_power_flow(data: dict, request: web.Request, now: datetime | None = None) -> dict:
-    """Build a coherent Fronius Solar API V1 response for a meter-equipped
-    inverter without battery storage.
+    """Build a Fronius Solar API V1.13-shaped response without battery storage.
 
     VoltoPlus P is positive for feed-in; Fronius P_Grid is positive for import.
     A synthetic 500 W household load is modelled while exporting. During import,
-    the grid supplies the full load. PV, load and grid therefore balance without
-    reporting any battery fields.
+    the grid supplies the full load. PV, load and grid therefore balance.
     """
     now = now or datetime.now().astimezone()
     grid_power_w = round(-float(data.get("P", 0.0)), 1)
@@ -171,7 +169,7 @@ def build_fronius_power_flow(data: dict, request: web.Request, now: datetime | N
     pv_consumed_w = min(pv_power_w, load_power_w)
     autonomy = round(100.0 * pv_consumed_w / load_power_w, 2) if load_power_w else 0.0
     self_consumption = (
-        round(100.0 * pv_consumed_w / pv_power_w, 2) if pv_power_w else 0.0
+        round(100.0 * pv_consumed_w / pv_power_w, 2) if pv_power_w else None
     )
 
     energy_day_wh = round(float(data.get("fronius_energy_day_wh", 1850.0)), 1)
@@ -183,7 +181,7 @@ def build_fronius_power_flow(data: dict, request: web.Request, now: datetime | N
             "Data": {
                 "Inverters": {
                     "1": {
-                        "DT": 99,
+                        "DT": 1,
                         "E_Day": energy_day_wh,
                         "E_Total": energy_total_wh,
                         "E_Year": energy_year_wh,
@@ -197,14 +195,18 @@ def build_fronius_power_flow(data: dict, request: web.Request, now: datetime | N
                     "E_Total": energy_total_wh,
                     "E_Year": energy_year_wh,
                     "Meter_Location": "grid",
-                    "Mode": "meter",
+                    "Mode": "bidirectional",
                     "P_Grid": grid_power_w,
                     "P_Load": load_signed_w,
                     "P_PV": pv_power_w,
                     "rel_Autonomy": autonomy,
                     "rel_SelfConsumption": self_consumption,
                 },
-                "Version": "12",
+                "Smartloads": {
+                    "OhmpilotEcos": {},
+                    "Ohmpilots": {},
+                },
+                "Version": "13",
             }
         },
         "Head": _fronius_head(request, now),
@@ -404,9 +406,14 @@ class VoltoPlusHttpServer:
         for listener in tuple(self._request_listeners):
             listener()
 
-    def _json_response(self, payload: dict) -> web.Response:
-        """Serialize a compact JSON response with local API headers."""
-        body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    def _json_response(self, payload: dict, *, indent: int | None = None) -> web.Response:
+        """Serialize a JSON response with local API headers."""
+        body = json.dumps(
+            payload,
+            ensure_ascii=False,
+            indent=indent,
+            separators=None if indent is not None else (",", ":"),
+        ).encode("utf-8")
         return web.Response(
             body=body,
             content_type="application/json",
@@ -434,7 +441,8 @@ class VoltoPlusHttpServer:
     async def _handle_fronius_power_flow(self, request: web.Request) -> web.Response:
         """Return Fronius system grid power using the available simulator power."""
         return self._json_response(
-            build_fronius_power_flow(self.coordinator.data or {}, request)
+            build_fronius_power_flow(self.coordinator.data or {}, request),
+            indent=3,
         )
 
     async def _handle_fronius_inverter_info(self, request: web.Request) -> web.Response:
