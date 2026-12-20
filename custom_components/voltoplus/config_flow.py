@@ -56,14 +56,11 @@ class VoltoPlusConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @callback
     def async_get_options_flow(config_entry):
         """Return the options flow."""
-        return VoltoPlusOptionsFlow(config_entry)
+        return VoltoPlusOptionsFlow()
 
 
 class VoltoPlusOptionsFlow(config_entries.OptionsFlow):
     """Handle VoltoPlus configuration options."""
-
-    def __init__(self, config_entry):
-        self.config_entry = config_entry
 
     async def async_step_init(self, user_input=None):
         """Allow changing listener settings and selected ÖkoFEN entities."""
