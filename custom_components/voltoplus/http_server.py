@@ -1,4 +1,4 @@
-"""HTTP API server providing the local VoltoPlus values endpoint."""
+"""HTTP APIs emulating the local VoltoPlus and Fronius Solar interfaces."""
 
 from __future__ import annotations
 
@@ -23,7 +23,17 @@ MAX_REQUEST_HISTORY = 100
 VISIBLE_REQUEST_HISTORY = 20
 MAX_DIAGNOSTIC_BODY_CHARS = 16000
 ALL_PATH = "/all"
-KNOWN_PATHS = {API_VALUES_PATH, API_HEALTH_PATH, ALL_PATH}
+FRONIUS_API_VERSION_PATH = "/solar_api/GetAPIVersion.cgi"
+FRONIUS_POWER_FLOW_PATH = "/solar_api/v1/GetPowerFlowRealtimeData.fcgi"
+FRONIUS_INVERTER_INFO_PATH = "/solar_api/v1/GetInverterInfo.cgi"
+FRONIUS_ACTIVE_DEVICE_INFO_PATH = "/solar_api/v1/GetActiveDeviceInfo.cgi"
+FRONIUS_PATHS = {
+    FRONIUS_API_VERSION_PATH,
+    FRONIUS_POWER_FLOW_PATH,
+    FRONIUS_INVERTER_INFO_PATH,
+    FRONIUS_ACTIVE_DEVICE_INFO_PATH,
+}
+KNOWN_PATHS = {API_VALUES_PATH, API_HEALTH_PATH, ALL_PATH, *FRONIUS_PATHS}
 _SENSITIVE_KEY = re.compile(r"(authorization|token|password|secret|cookie|api[_-]?key|credential)", re.I)
 
 
@@ -78,10 +88,8 @@ def _wire_number(value: float | int, multiplier: int = 1) -> str:
     return str(int(round(float(value) * multiplier)))
 
 
-
 def build_values_payload(data: dict, now: datetime | None = None) -> dict:
     """Build the observed VoltoPlus values response."""
-    now = now or datetime.now().astimezone()
     values = [
         {"id": "U1", "value": _wire_number(data.get("U1", 230.0), 100)},
         {"id": "U2", "value": _wire_number(data.get("U2", 230.0), 100)},
@@ -94,8 +102,68 @@ def build_values_payload(data: dict, now: datetime | None = None) -> dict:
     return {"json_values": values}
 
 
+def _fronius_head(request: web.Request, now: datetime) -> dict:
+    """Build the common Fronius Solar API response header."""
+    return {
+        "RequestArguments": dict(request.query),
+        "Status": {"Code": 0, "Reason": "", "UserMessage": ""},
+        "Timestamp": now.isoformat(timespec="seconds"),
+    }
+
+
+def build_fronius_power_flow(data: dict, request: web.Request, now: datetime | None = None) -> dict:
+    """Build Fronius PowerFlow data from measurements available in this simulator.
+
+    VoltoPlus P is positive for feed-in; Fronius P_Grid is positive for grid import.
+    Therefore the sign is inverted. Other PowerFlow channels are intentionally
+    omitted until the integration has corresponding measured source entities.
+    """
+    now = now or datetime.now().astimezone()
+    grid_power_w = -float(data.get("P", 0.0))
+    return {
+        "Body": {
+            "Data": {
+                "Site": {
+                    "P_Grid": round(grid_power_w, 1),
+                }
+            }
+        },
+        "Head": _fronius_head(request, now),
+        "Version": "12",
+    }
+
+
+def build_fronius_inverter_info(request: web.Request, now: datetime | None = None) -> dict:
+    """Build the Fronius inverter discovery response.
+
+    The simulator has no configured Fronius inverter identity, serial number or
+    model type. Returning an empty Data object is preferable to fabricating one.
+    """
+    now = now or datetime.now().astimezone()
+    return {
+        "Body": {"Data": {}},
+        "Head": _fronius_head(request, now),
+    }
+
+
+def build_fronius_active_device_info(
+    request: web.Request, now: datetime | None = None
+) -> dict:
+    """Build active-device discovery data without inventing hardware identities."""
+    now = now or datetime.now().astimezone()
+    device_class = request.query.get("DeviceClass", "System")
+    if device_class == "System":
+        data = {"Inverter": {}, "Meter": {}}
+    else:
+        data = {}
+    return {
+        "Body": {"Data": data},
+        "Head": _fronius_head(request, now),
+    }
+
+
 class VoltoPlusHttpServer:
-    """Own the local HTTP listener for the VoltoPlus API."""
+    """Own the local HTTP listener for the VoltoPlus and Fronius APIs."""
 
     def __init__(self, hass: HomeAssistant, coordinator, bind_address: str, port: int):
         self.coordinator = coordinator
@@ -131,11 +199,15 @@ class VoltoPlusHttpServer:
         self._request_listeners.discard(listener)
 
     async def async_start(self) -> None:
-        """Start listening for incoming VoltoPlus requests."""
+        """Start listening for incoming VoltoPlus and Fronius requests."""
         app = web.Application(middlewares=[self._request_logger])
         app.router.add_get(API_VALUES_PATH, self._handle_values)
         app.router.add_get(ALL_PATH, self._handle_values)
         app.router.add_get(API_HEALTH_PATH, self._handle_health)
+        app.router.add_get(FRONIUS_API_VERSION_PATH, self._handle_fronius_api_version)
+        app.router.add_get(FRONIUS_POWER_FLOW_PATH, self._handle_fronius_power_flow)
+        app.router.add_get(FRONIUS_INVERTER_INFO_PATH, self._handle_fronius_inverter_info)
+        app.router.add_get(FRONIUS_ACTIVE_DEVICE_INFO_PATH, self._handle_fronius_active_device_info)
         app.router.add_route("*", "/{tail:.*}", self._handle_unknown)
         self._runner = web.AppRunner(app, access_log=None)
         await self._runner.setup()
@@ -146,7 +218,7 @@ class VoltoPlusHttpServer:
             await self._runner.cleanup()
             self._runner = None
             raise
-        _LOGGER.info("VoltoPlus API listening on http://%s:%s", self.bind_address, self.port)
+        _LOGGER.info("VoltoPlus/Fronius API listening on http://%s:%s", self.bind_address, self.port)
 
     async def async_stop(self) -> None:
         """Stop the HTTP listener."""
@@ -233,12 +305,9 @@ class VoltoPlusHttpServer:
         for listener in tuple(self._request_listeners):
             listener()
 
-    async def _handle_values(self, request: web.Request) -> web.Response:
-        """Return compact VoltoPlus JSON for both supported values paths."""
-        payload = build_values_payload(self.coordinator.data or {})
-        body = json.dumps(
-            payload, ensure_ascii=False, separators=(",", ":")
-        ).encode("utf-8")
+    def _json_response(self, payload: dict) -> web.Response:
+        """Serialize a compact JSON response with local API headers."""
+        body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         return web.Response(
             body=body,
             content_type="application/json",
@@ -250,6 +319,32 @@ class VoltoPlusHttpServer:
                 "Access-Control-Allow-Origin": "*",
             },
         )
+
+    async def _handle_values(self, request: web.Request) -> web.Response:
+        """Return compact VoltoPlus JSON for both supported values paths."""
+        return self._json_response(build_values_payload(self.coordinator.data or {}))
+
+    async def _handle_fronius_api_version(self, request: web.Request) -> web.Response:
+        """Return Fronius Solar API version discovery information."""
+        return self._json_response({
+            "APIVersion": 1,
+            "BaseURL": "/solar_api/v1/",
+            "CompatibilityRange": "1.5-9",
+        })
+
+    async def _handle_fronius_power_flow(self, request: web.Request) -> web.Response:
+        """Return Fronius system grid power using the available simulator power."""
+        return self._json_response(
+            build_fronius_power_flow(self.coordinator.data or {}, request)
+        )
+
+    async def _handle_fronius_inverter_info(self, request: web.Request) -> web.Response:
+        """Return Fronius inverter discovery information."""
+        return self._json_response(build_fronius_inverter_info(request))
+
+    async def _handle_fronius_active_device_info(self, request: web.Request) -> web.Response:
+        """Return Fronius active-device discovery information."""
+        return self._json_response(build_fronius_active_device_info(request))
 
     async def _handle_health(self, request: web.Request) -> web.Response:
         """Return local listener health."""
