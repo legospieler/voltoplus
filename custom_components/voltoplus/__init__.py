@@ -21,7 +21,6 @@ from .const import (
 )
 from .coordinator import VoltoPlusCoordinator
 from .http_server import VoltoPlusHttpServer
-from .modbus_server import VoltoPlusModbusServer
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -42,6 +41,7 @@ _OBSOLETE_ENTITY_KEYS = {
     "enabled",
     "manual_mode",
     "heater_target_power",
+    "modbus_requests",
 }
 
 
@@ -127,18 +127,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             f"Cannot bind VoltoPlus endpoint to {bind_address}:{port}: {err}"
         ) from err
 
-    modbus_server = VoltoPlusModbusServer(bind_address, coordinator)
-    await modbus_server.async_start()
-
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
         "coordinator": coordinator,
         "server": server,
-        "modbus_server": modbus_server,
     }
     try:
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except Exception:
-        await modbus_server.async_stop()
         await server.async_stop()
         hass.data[DOMAIN].pop(entry.entry_id, None)
         if not hass.data[DOMAIN]:
@@ -154,7 +149,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
         runtime = hass.data[DOMAIN].pop(entry.entry_id)
-        await runtime["modbus_server"].async_stop()
         await runtime["server"].async_stop()
         if not hass.data[DOMAIN]:
             hass.data.pop(DOMAIN)

@@ -1,4 +1,4 @@
-"""HTTP APIs emulating the local VoltoPlus and Fronius Solar interfaces."""
+"""HTTP server exposing only the Fronius Solar API compatibility endpoints."""
 
 from __future__ import annotations
 
@@ -15,14 +15,12 @@ from urllib.parse import parse_qsl
 from aiohttp import web
 from homeassistant.core import HomeAssistant
 
-from .const import API_HEALTH_PATH, API_VALUES_PATH
 
 
 _LOGGER = logging.getLogger(__name__)
 MAX_REQUEST_HISTORY = 100
 VISIBLE_REQUEST_HISTORY = 20
 MAX_DIAGNOSTIC_BODY_CHARS = 16000
-ALL_PATH = "/all"
 FRONIUS_API_VERSION_PATH = "/solar_api/GetAPIVersion.cgi"
 FRONIUS_POWER_FLOW_PATH = "/solar_api/v1/GetPowerFlowRealtimeData.fcgi"
 FRONIUS_INVERTER_INFO_PATH = "/solar_api/v1/GetInverterInfo.cgi"
@@ -37,7 +35,7 @@ FRONIUS_PATHS = {
     FRONIUS_INVERTER_REALTIME_PATH,
     FRONIUS_METER_REALTIME_PATH,
 }
-KNOWN_PATHS = {API_VALUES_PATH, API_HEALTH_PATH, ALL_PATH, *FRONIUS_PATHS}
+KNOWN_PATHS = FRONIUS_PATHS
 _SENSITIVE_KEY = re.compile(r"(authorization|token|password|secret|cookie|api[_-]?key|credential)", re.I)
 
 
@@ -87,11 +85,6 @@ def _decode_request_body(raw: bytes, content_type: str | None):
     return _decode_payload(raw, content_type)
 
 
-def _wire_number(value: float | int, multiplier: int = 1) -> str:
-    """Format a VoltoPlus numeric field as the string used by its firmware."""
-    return str(int(round(float(value) * multiplier)))
-
-
 def _format_fronius_json(value, level: int = 0) -> str:
     """Format Fronius objects with non-empty braces on separate lines."""
     indent = " " * (3 * level)
@@ -118,53 +111,6 @@ def _format_fronius_json(value, level: int = 0) -> str:
             lines.append(f"{child_indent}{key_text} : {item_text}{suffix}")
     lines.append(f"{indent}}}")
     return "\n".join(lines)
-
-
-def build_values_payload(data: dict, now: datetime | None = None) -> dict:
-    """Build the complete VoltoPlus values response including per-phase power."""
-    if now is None:
-        # Keep the protocol module importable in its lightweight unit-test
-        # environment while using Home Assistant's configured timezone at runtime.
-        try:
-            from homeassistant.util import dt as dt_util
-        except ImportError:
-            now = datetime.now().astimezone()
-        else:
-            now = dt_util.now()
-    values = [
-        {"id": "U1", "value": _wire_number(data.get("U1", 230.0), 100)},
-        {"id": "U2", "value": _wire_number(data.get("U2", 230.0), 100)},
-        {"id": "U3", "value": _wire_number(data.get("U3", 230.0), 100)},
-        {"id": "I1", "value": _wire_number(data.get("I1", 0.0), 1000)},
-        {"id": "I2", "value": _wire_number(data.get("I2", 0.0), 1000)},
-        {"id": "I3", "value": _wire_number(data.get("I3", 0.0), 1000)},
-        {"id": "P", "value": _wire_number(data.get("P", 0.0))},
-        {"id": "p1", "value": _wire_number(data.get("p1", data.get("P", 0.0) / 3.0))},
-        {"id": "p2", "value": _wire_number(data.get("p2", data.get("P", 0.0) / 3.0))},
-        {"id": "p3", "value": _wire_number(data.get("p3", data.get("P", 0.0) / 3.0))},
-        {"id": "fwdEn", "value": _wire_number(data.get("fwdEn", 3358))},
-        {"id": "rvsEn", "value": _wire_number(data.get("rvsEn", 541))},
-        {"id": "AO1", "value": _wire_number(data.get("AO1", 0))},
-        {"id": "AO2", "value": _wire_number(data.get("AO2", 0))},
-        {"id": "my-PV1", "value": _wire_number(data.get("my-PV1", 0))},
-        {"id": "abl1", "value": _wire_number(data.get("abl1", 0))},
-        {"id": "DO1", "value": _wire_number(data.get("DO1", 0))},
-        {"id": "DO2", "value": _wire_number(data.get("DO2", 0))},
-        {"id": "LEDS", "value": _wire_number(data.get("LEDS", 1))},
-        {"id": "LEDP", "value": _wire_number(data.get("LEDP", 2))},
-        {
-            "id": "date_time",
-            "value": {
-                "year": now.year,
-                "month": now.month,
-                "day": now.day,
-                "hour": now.hour,
-                "minute": now.minute,
-                "second": now.second,
-            },
-        },
-    ]
-    return {"json_values": values}
 
 
 def _fronius_head(request: web.Request, now: datetime) -> dict:
@@ -462,7 +408,7 @@ def build_fronius_meter_realtime(
 
 
 class VoltoPlusHttpServer:
-    """Own the local HTTP listener for the VoltoPlus and Fronius APIs."""
+    """Own the local HTTP listener for Fronius Solar API compatibility endpoints."""
 
     def __init__(self, hass: HomeAssistant, coordinator, bind_address: str, port: int):
         self.coordinator = coordinator
@@ -498,11 +444,8 @@ class VoltoPlusHttpServer:
         self._request_listeners.discard(listener)
 
     async def async_start(self) -> None:
-        """Start listening for incoming VoltoPlus and Fronius requests."""
+        """Start listening for incoming Fronius Solar API requests."""
         app = web.Application(middlewares=[self._request_logger])
-        app.router.add_get(API_VALUES_PATH, self._handle_values)
-        app.router.add_get(ALL_PATH, self._handle_all_not_found)
-        app.router.add_get(API_HEALTH_PATH, self._handle_health)
         app.router.add_get(FRONIUS_API_VERSION_PATH, self._handle_fronius_api_version)
         app.router.add_get(FRONIUS_POWER_FLOW_PATH, self._handle_fronius_power_flow)
         app.router.add_get(FRONIUS_INVERTER_INFO_PATH, self._handle_fronius_inverter_info)
@@ -519,14 +462,14 @@ class VoltoPlusHttpServer:
             await self._runner.cleanup()
             self._runner = None
             raise
-        _LOGGER.info("VoltoPlus/Fronius API listening on http://%s:%s", self.bind_address, self.port)
+        _LOGGER.info("Fronius Solar API listening on http://%s:%s", self.bind_address, self.port)
 
     async def async_stop(self) -> None:
         """Stop the HTTP listener."""
         if self._runner is not None:
             await self._runner.cleanup()
             self._runner = None
-            _LOGGER.info("VoltoPlus HTTP listener stopped")
+            _LOGGER.info("Fronius API HTTP listener stopped")
 
     @web.middleware
     async def _request_logger(self, request: web.Request, handler) -> web.StreamResponse:
@@ -555,7 +498,7 @@ class VoltoPlusHttpServer:
                 response_headers={}, duration_ms=duration_ms,
                 unexpected=unexpected,
             )
-            _LOGGER.exception("VoltoPlus HTTP request failed: %s %s", request.method, request.path)
+            _LOGGER.exception("Fronius API HTTP request failed: %s %s", request.method, request.path)
             raise
 
         duration_ms = round((time.perf_counter() - started) * 1000, 1)
@@ -583,7 +526,7 @@ class VoltoPlusHttpServer:
         )
         log = _LOGGER.warning if unexpected else _LOGGER.info
         log(
-            "VoltoPlus HTTP %s %s -> %s (%s bytes, %.1f ms)%s",
+            "Fronius API HTTP %s %s -> %s (%s bytes, %.1f ms)%s",
             request.method, request.path, response.status, response_bytes,
             duration_ms, " [UNBEKANNT/UNERWARTET]" if unexpected else "",
         )
@@ -653,10 +596,6 @@ class VoltoPlusHttpServer:
             },
         )
 
-    async def _handle_values(self, request: web.Request) -> web.Response:
-        """Return compact VoltoPlus JSON for both supported values paths."""
-        return self._json_response(build_values_payload(self.coordinator.data or {}))
-
     async def _handle_fronius_api_version(self, request: web.Request) -> web.Response:
         """Return Fronius Solar API version discovery information."""
         return self._json_response({
@@ -693,14 +632,6 @@ class VoltoPlusHttpServer:
             build_fronius_meter_realtime(self.coordinator.data or {}, request),
             indent=3,
         )
-
-    async def _handle_health(self, request: web.Request) -> web.Response:
-        """Return local listener health."""
-        return web.json_response({"status": "ok", "port": self.port})
-
-    async def _handle_all_not_found(self, request: web.Request) -> web.Response:
-        """Return the Nginx-style 404 response for the legacy /all endpoint."""
-        return self._nginx_not_found(request)
 
     async def _handle_unknown(self, request: web.Request) -> web.Response:
         """Return the Nginx-style HTML 404 page for unknown requests."""

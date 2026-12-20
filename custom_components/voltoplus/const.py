@@ -12,7 +12,6 @@ CONF_POWER_OFFSET_ENTITY = "power_offset_entity"
 
 DEFAULT_BIND_ADDRESS = "0.0.0.0"
 DEFAULT_PORT = 80
-DEFAULT_MODBUS_PORT = 502
 DEFAULT_VOLTAGE_V = 230.0
 DEFAULT_HEATER_MAX_CURRENT_A = 16.0
 # EVCC supplies the total current. Convert it to total power using one
@@ -20,5 +19,3 @@ DEFAULT_HEATER_MAX_CURRENT_A = 16.0
 HEATER_POWER_PER_AMP_W = DEFAULT_VOLTAGE_V
 UPDATE_INTERVAL = timedelta(seconds=5)
 
-API_VALUES_PATH = "/api/v1/values"
-API_HEALTH_PATH = "/health"
