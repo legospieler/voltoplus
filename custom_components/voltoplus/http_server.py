@@ -114,7 +114,7 @@ def _format_fronius_json(value, level: int = 0) -> str:
             suffix = "" if is_last else ","
             lines.append(f"{child_indent}{key_text} : {item_text}{suffix}")
     lines.append(f"{indent}}}")
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def build_values_payload(data: dict, now: datetime | None = None) -> dict:
