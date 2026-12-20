@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import html
 import json
 import logging
 import re
@@ -263,7 +262,12 @@ def build_fronius_active_device_info(
     device_class = request.query.get("DeviceClass", "System")
     inverter = {"1": {"DT": 1}}
     if device_class == "System":
-        data = {"Inverter": inverter, "Meter": {}}
+        data = {
+            "Inverter": inverter,
+            "Meter": {"0": {"DT": -1}},
+            "Ohmpilot": {},
+            "Storage": {"0": {"DT": -1}},
+        }
     elif device_class == "Inverter":
         data = inverter
     else:
@@ -274,52 +278,64 @@ def build_fronius_active_device_info(
     }
 
 
-def _fronius_value(value: float | int, unit: str) -> dict:
-    """Return one Fronius value/unit pair."""
-    return {"Value": round(value, 2), "Unit": unit}
+def _fronius_value(value: float | int | None, unit: str) -> dict:
+    """Return one Fronius value/unit pair, preserving unavailable values as null."""
+    return {"Value": round(value, 2) if value is not None else None, "Unit": unit}
 
 
 def build_fronius_inverter_realtime(
     data: dict, request: web.Request, now: datetime | None = None
 ) -> dict:
-    """Build CommonInverterData for the single virtual inverter (device 1)."""
+    """Build CommonInverterData matching the observed single-phase Fronius inverter."""
     now = now or datetime.now().astimezone()
     pv_power_w = max(
         0.0,
         float(data.get("fronius_pv_power_w", max(0.0, 500.0 + float(data.get("P", 0.0))))),
     )
-    # The simulator models a balanced three-phase inverter: 400 V line-to-line.
-    ac_voltage_v = 400.0
-    ac_current_a = pv_power_w / (3**0.5 * ac_voltage_v)
-    day_energy_wh = max(0.0, float(data.get("fronius_energy_day_wh", 0.0)))
-    year_energy_wh = max(0.0, float(data.get("fronius_energy_year_wh", 0.0)))
+
+    # The observed inverter is single-phase (approximately 230 V AC).
+    ac_voltage_v = 230.0
+    power_factor = 0.99
+    apparent_power_va = pv_power_w / power_factor
+    ac_current_a = apparent_power_va / ac_voltage_v
+
+    # Two synthetic MPPT inputs. Their combined DC power tracks PAC.
+    dc_voltage_1_v = 300.0
+    dc_voltage_2_v = 620.0
+    dc_current_1_a = (pv_power_w / 2.0) / dc_voltage_1_v
+    dc_current_2_a = (pv_power_w / 2.0) / dc_voltage_2_v
     total_energy_wh = max(0.0, float(data.get("fronius_energy_total_wh", 0.0)))
 
     payload = {
         "Body": {
             "Data": {
-                "PAC": _fronius_value(round(pv_power_w), "W"),
-                "UAC": _fronius_value(ac_voltage_v, "V"),
-                "IAC": _fronius_value(ac_current_a, "A"),
-                "FAC": _fronius_value(50.0, "Hz"),
-                "DAY_ENERGY": _fronius_value(day_energy_wh, "Wh"),
-                "YEAR_ENERGY": _fronius_value(year_energy_wh, "Wh"),
-                "TOTAL_ENERGY": _fronius_value(total_energy_wh, "Wh"),
+                "DAY_ENERGY": _fronius_value(None, "Wh"),
                 "DeviceStatus": {
-                    "StatusCode": 7,
-                    "MgmtTimerRemainingTime": -1,
                     "ErrorCode": 0,
-                    "LEDColor": 2,
-                    "LEDState": 0,
-                    "StateToReset": False,
+                    "InverterState": "Running",
+                    "StatusCode": 7,
                 },
+                "FAC": _fronius_value(50.0, "Hz"),
+                "IAC": _fronius_value(ac_current_a, "A"),
+                "IDC": _fronius_value(dc_current_1_a, "A"),
+                "IDC_2": _fronius_value(dc_current_2_a, "A"),
+                "IDC_3": _fronius_value(None, "A"),
+                "IDC_4": _fronius_value(None, "A"),
+                "PAC": _fronius_value(pv_power_w, "W"),
+                "SAC": _fronius_value(apparent_power_va, "VA"),
+                "TOTAL_ENERGY": _fronius_value(total_energy_wh, "Wh"),
+                "UAC": _fronius_value(ac_voltage_v, "V"),
+                "UDC": _fronius_value(dc_voltage_1_v, "V"),
+                "UDC_2": _fronius_value(dc_voltage_2_v, "V"),
+                "UDC_3": _fronius_value(None, "V"),
+                "UDC_4": _fronius_value(None, "V"),
+                "YEAR_ENERGY": _fronius_value(None, "Wh"),
             }
         },
         "Head": _fronius_head(request, now),
     }
     payload["Head"]["RequestArguments"].setdefault("DeviceClass", "Inverter")
     return payload
-
 
 class VoltoPlusHttpServer:
     """Own the local HTTP listener for the VoltoPlus and Fronius APIs."""
@@ -361,7 +377,7 @@ class VoltoPlusHttpServer:
         """Start listening for incoming VoltoPlus and Fronius requests."""
         app = web.Application(middlewares=[self._request_logger])
         app.router.add_get(API_VALUES_PATH, self._handle_values)
-        app.router.add_get(ALL_PATH, self._handle_values)
+        app.router.add_get(ALL_PATH, self._handle_all_not_found)
         app.router.add_get(API_HEALTH_PATH, self._handle_health)
         app.router.add_get(FRONIUS_API_VERSION_PATH, self._handle_fronius_api_version)
         app.router.add_get(FRONIUS_POWER_FLOW_PATH, self._handle_fronius_power_flow)
@@ -550,23 +566,29 @@ class VoltoPlusHttpServer:
         """Return local listener health."""
         return web.json_response({"status": "ok", "port": self.port})
 
+    async def _handle_all_not_found(self, request: web.Request) -> web.Response:
+        """Return the Nginx-style 404 response for the legacy /all endpoint."""
+        return self._nginx_not_found(request)
+
     async def _handle_unknown(self, request: web.Request) -> web.Response:
-        """Return the Apache-style HTML 404 page for unknown requests."""
-        host = html.escape(request.host)
-        path = html.escape(request.path)
+        """Return the Nginx-style HTML 404 page for unknown requests."""
+        return self._nginx_not_found(request)
+
+    def _nginx_not_found(self, request: web.Request) -> web.Response:
+        """Build a plain Nginx-style 404 page."""
         body = (
-            '<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">\n'
-            "<html><head>\n<title>404 Not Found</title>\n</head><body>\n"
-            "<h1>Not Found</h1>\n"
-            f"<p>The requested URL {path} was not found on this server.</p>\n"
-            "<hr>\n"
-            f"<address>Apache Server at {host} Port {self.port}</address>\n"
-            "</body></html>\n"
+            "<html>\r\n"
+            "<head><title>404 Not Found</title></head>\r\n"
+            "<body>\r\n"
+            "<center><h1>404 Not Found</h1></center>\r\n"
+            "<hr><center>nginx</center>\r\n"
+            "</body>\r\n"
+            "</html>\r\n"
         )
         return web.Response(
             text=body,
             status=404,
             content_type="text/html",
             charset="utf-8",
-            headers={"Server": "Apache"},
+            headers={"Server": "nginx"},
         )
