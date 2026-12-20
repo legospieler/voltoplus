@@ -61,8 +61,8 @@ The response follows the observed structure with the simulator-specific per-phas
     {"id": "p1", "value": "833"},
     {"id": "p2", "value": "833"},
     {"id": "p3", "value": "833"},
-    {"id": "fwdEn", "value": "0"},
-    {"id": "rvsEn", "value": "0"},
+    {"id": "fwdEn", "value": "3358"},
+    {"id": "rvsEn", "value": "541"},
     {"id": "AO1", "value": "0"},
     {"id": "AO2", "value": "0"},
     {"id": "my-PV1", "value": "0"},
@@ -86,7 +86,7 @@ Wire scaling:
 - Cumulative energy counters `fwdEn` and `rvsEn` start above the last observed original-device values (3357 and 540) and accumulate in the original 0.1 kWh counter unit while simulated power is active. `fwdEn` accumulates positive VoltoPlus feed-in; `rvsEn` accumulates negative power/import.
 - Auxiliary numeric fields: integer strings.
 - The `date_time.value` field is an object containing local year, month, day, hour, minute and second.
-- All 17 scalar `value` fields are strings; `date_time.value` is structured data.
+- All 20 scalar `value` fields are strings; `date_time.value` is structured data.
 
 The observed Pelletronic request is `GET /all`; it receives the same response as `GET /api/v1/values`.
 
