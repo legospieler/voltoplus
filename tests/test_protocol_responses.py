@@ -178,9 +178,10 @@ def test_fronius_powerflow_http_json_uses_observed_pretty_format() -> None:
     )
     body = response.body.decode("utf-8")
 
-    assert body.startswith('{\n   "Body"')
-    assert '\n         "Inverters"' in body
-    assert '\n               "DT": 1' in body
+    assert body.startswith('{\n   "Body" :\n   {\n      "Data" :\n      {')
+    assert '\n         "Inverters" :\n         {' in body
+    assert '\n               "DT" : 1' in body
+    assert '"SecondaryMeters" : {}' in body
     assert json.loads(body) == payload
 
 
