@@ -1,4 +1,4 @@
-""""Golden-response and protocol compatibility tests for all simulator interfaces."""
+"""Golden-response and protocol compatibility tests for all simulator interfaces."""
 
 from __future__ import annotations
 
