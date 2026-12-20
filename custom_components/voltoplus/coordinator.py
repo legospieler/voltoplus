@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -35,6 +35,14 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
         self._fwd_energy_counter = 3358.0
         self._rvs_energy_counter = 541.0
         self._last_energy_update: datetime | None = None
+        # Synthetic Fronius inverter production counters (Wh). These provide
+        # plausible historical readings and continue accumulating from the
+        # simulated PV power; they are intentionally independent of grid export.
+        self._fronius_energy_day_wh = 1850.0
+        self._fronius_energy_year_wh = 1_250_000.0
+        self._fronius_energy_total_wh = 6_850_000.0
+        self._fronius_energy_day = datetime.now().astimezone().date()
+        self._fronius_energy_year = datetime.now().astimezone().year
         self.power_offset_entity_id = power_offset_entity_id
         self.power2heat_power_entity_id = power2heat_power_entity_id
         super().__init__(
@@ -110,7 +118,21 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
         )
         current = 0.0 if power == 0.0 else -power / HEATER_POWER_PER_AMP_W
 
-        now = datetime.now(timezone.utc)
+        # Model a small, steady household load while exporting. When importing,
+        # the grid supplies the complete load. This gives the Fronius API a
+        # balanced PV/load/grid picture without introducing a battery.
+        grid_power_w = -power
+        load_power_w = 500.0 if power > 0.0 else max(0.0, grid_power_w)
+        pv_power_w = max(0.0, load_power_w - grid_power_w)
+
+        now = datetime.now().astimezone()
+        if self._fronius_energy_day != now.date():
+            self._fronius_energy_day_wh = 0.0
+            self._fronius_energy_day = now.date()
+        if self._fronius_energy_year != now.year:
+            self._fronius_energy_year_wh = 0.0
+            self._fronius_energy_year = now.year
+
         if self._last_energy_update is not None:
             elapsed = max(0.0, (now - self._last_energy_update).total_seconds())
             # Do not invent energy for a long Home Assistant outage. Integrate
@@ -121,6 +143,11 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
                 self._fwd_energy_counter += energy_delta
             elif power < 0.0:
                 self._rvs_energy_counter += energy_delta
+            pv_energy_delta_wh = pv_power_w * elapsed / 3600.0
+            self._fronius_energy_day_wh += pv_energy_delta_wh
+            self._fronius_energy_year_wh += pv_energy_delta_wh
+            self._fronius_energy_total_wh += pv_energy_delta_wh
+
         self._last_energy_update = now
 
         return {
@@ -137,6 +164,11 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
             "heater_status": "C" if self._is_heating() else "B",
             "energy_import_kwh": self._rvs_energy_counter / 10.0,
             "energy_export_kwh": self._fwd_energy_counter / 10.0,
+            "fronius_pv_power_w": pv_power_w,
+            "fronius_load_power_w": load_power_w,
+            "fronius_energy_day_wh": self._fronius_energy_day_wh,
+            "fronius_energy_year_wh": self._fronius_energy_year_wh,
+            "fronius_energy_total_wh": self._fronius_energy_total_wh,
             "fwdEn": self._fwd_energy_counter,
             "rvsEn": self._rvs_energy_counter,
             "timestamp": now.isoformat(),

@@ -146,38 +146,63 @@ def _fronius_head(request: web.Request, now: datetime) -> dict:
 
 
 def build_fronius_power_flow(data: dict, request: web.Request, now: datetime | None = None) -> dict:
-    """Build a Fronius Solar API V1 PowerFlow response.
+    """Build a coherent Fronius Solar API V1 response for a meter-equipped
+    inverter without battery storage.
 
-    The simulator only has a synthetic net-grid measurement, not independent
-    PV/load/storage telemetry. Unknown channels therefore remain null rather
-    than being populated with invented measurements. This simulator represents a system without battery storage.
+    VoltoPlus P is positive for feed-in; Fronius P_Grid is positive for import.
+    A synthetic 500 W household load is modelled while exporting. During import,
+    the grid supplies the full load. PV, load and grid therefore balance without
+    reporting any battery fields.
     """
     now = now or datetime.now().astimezone()
     grid_power_w = round(-float(data.get("P", 0.0)), 1)
+    load_power_w = round(
+        float(data.get("fronius_load_power_w", 500.0 if grid_power_w < 0 else max(0.0, grid_power_w))),
+        1,
+    )
+    pv_power_w = round(
+        float(data.get("fronius_pv_power_w", max(0.0, load_power_w - grid_power_w))),
+        1,
+    )
+
+    # Fronius uses negative P_Load for consumption and positive P_PV for
+    # production. These values satisfy P_Grid = -P_PV - P_Load.
+    load_signed_w = -load_power_w
+    pv_consumed_w = min(pv_power_w, load_power_w)
+    autonomy = round(100.0 * pv_consumed_w / load_power_w, 2) if load_power_w else 0.0
+    self_consumption = (
+        round(100.0 * pv_consumed_w / pv_power_w, 2) if pv_power_w else 0.0
+    )
+
+    energy_day_wh = round(float(data.get("fronius_energy_day_wh", 1850.0)), 1)
+    energy_year_wh = round(float(data.get("fronius_energy_year_wh", 1_250_000.0)), 1)
+    energy_total_wh = round(float(data.get("fronius_energy_total_wh", 6_850_000.0)), 1)
+
     return {
         "Body": {
             "Data": {
                 "Inverters": {
                     "1": {
                         "DT": 99,
-                        "E_Day": None,
-                        "E_Total": None,
-                        "E_Year": None,
-                        "P": 0,
+                        "E_Day": energy_day_wh,
+                        "E_Total": energy_total_wh,
+                        "E_Year": energy_year_wh,
+                        "P": int(round(pv_power_w)),
                     }
                 },
+                "SecondaryMeters": {},
                 "Site": {
                     "BackupMode": False,
-                    "E_Day": None,
-                    "E_Total": None,
-                    "E_Year": None,
+                    "E_Day": energy_day_wh,
+                    "E_Total": energy_total_wh,
+                    "E_Year": energy_year_wh,
                     "Meter_Location": "grid",
-                    "Mode": "bidirectional",
+                    "Mode": "meter",
                     "P_Grid": grid_power_w,
-                    "P_Load": None,
-                    "P_PV": None,
-                    "rel_Autonomy": None,
-                    "rel_SelfConsumption": None,
+                    "P_Load": load_signed_w,
+                    "P_PV": pv_power_w,
+                    "rel_Autonomy": autonomy,
+                    "rel_SelfConsumption": self_consumption,
                 },
                 "Version": "12",
             }

@@ -108,7 +108,7 @@ def test_voltoplus_missing_values_use_complete_schema_defaults() -> None:
     }
 
 
-def test_fronius_powerflow_returns_complete_schema_without_battery() -> None:
+def test_fronius_powerflow_returns_coherent_meter_data_without_battery() -> None:
     request = SimpleNamespace(query={})
     now = __import__("datetime").datetime(
         2026, 12, 19, 12, 30, 0, tzinfo=__import__("datetime").timezone.utc
@@ -117,34 +117,55 @@ def test_fronius_powerflow_returns_complete_schema_without_battery() -> None:
     feed_in = build_fronius_power_flow({"P": 2500}, request, now)
     grid_import = build_fronius_power_flow({"P": -1200}, request, now)
     data = feed_in["Body"]["Data"]
+    site = data["Site"]
+    inverter = data["Inverters"]["1"]
 
-    assert data["Site"] == {
+    assert site == {
         "BackupMode": False,
-        "E_Day": None,
-        "E_Total": None,
-        "E_Year": None,
+        "E_Day": 1850.0,
+        "E_Total": 6850000.0,
+        "E_Year": 1250000.0,
         "Meter_Location": "grid",
-        "Mode": "bidirectional",
+        "Mode": "meter",
         "P_Grid": -2500.0,
-        "P_Load": None,
-        "P_PV": None,
-        "rel_Autonomy": None,
-        "rel_SelfConsumption": None,
+        "P_Load": -500.0,
+        "P_PV": 3000.0,
+        "rel_Autonomy": 100.0,
+        "rel_SelfConsumption": 16.67,
     }
-    assert data["Inverters"]["1"] == {
+    assert inverter == {
         "DT": 99,
-        "E_Day": None,
-        "E_Total": None,
-        "E_Year": None,
-        "P": 0,
+        "E_Day": 1850.0,
+        "E_Total": 6850000.0,
+        "E_Year": 1250000.0,
+        "P": 3000,
     }
-    assert grid_import["Body"]["Data"]["Site"]["P_Grid"] == 1200.0
+    assert data["SecondaryMeters"] == {}
+    assert data["Version"] == "12"
+    assert "P_Akku" not in site
+    assert "BatteryStandby" not in site
+    assert "SOC" not in inverter
+    assert "Battery_Mode" not in inverter
+    assert all(value is not None for value in site.values())
+    assert all(value is not None for value in inverter.values())
+
+    imported_site = grid_import["Body"]["Data"]["Site"]
+    assert imported_site["P_Grid"] == 1200.0
+    assert imported_site["P_Load"] == -1200.0
+    assert imported_site["P_PV"] == 0.0
+    assert imported_site["rel_Autonomy"] == 0.0
+    assert imported_site["rel_SelfConsumption"] == 0.0
+
+    idle_site = build_fronius_power_flow({"P": 0}, request, now)["Body"]["Data"]["Site"]
+    assert idle_site["P_Grid"] == 0.0
+    assert idle_site["P_Load"] == 0.0
+    assert idle_site["P_PV"] == 0.0
+
     assert feed_in["Head"] == {
         "RequestArguments": {},
         "Status": {"Code": 0, "Reason": "", "UserMessage": ""},
         "Timestamp": "2026-12-19T12:30:00+00:00",
     }
-    assert data["Version"] == "12"
 
 def test_fronius_discovery_responses_do_not_fabricate_devices() -> None:
     request = SimpleNamespace(query={"DeviceClass": "System"})
