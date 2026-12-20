@@ -126,7 +126,7 @@ def test_fronius_powerflow_returns_coherent_meter_data_without_battery() -> None
         "E_Total": 6850000.0,
         "E_Year": 1250000.0,
         "Meter_Location": "grid",
-        "Mode": "meter",
+        "Mode": "bidirectional",
         "P_Grid": -2500.0,
         "P_Load": -500.0,
         "P_PV": 3000.0,
@@ -134,14 +134,15 @@ def test_fronius_powerflow_returns_coherent_meter_data_without_battery() -> None
         "rel_SelfConsumption": 16.67,
     }
     assert inverter == {
-        "DT": 99,
+        "DT": 1,
         "E_Day": 1850.0,
         "E_Total": 6850000.0,
         "E_Year": 1250000.0,
         "P": 3000,
     }
     assert data["SecondaryMeters"] == {}
-    assert data["Version"] == "12"
+    assert data["Smartloads"] == {"OhmpilotEcos": {}, "Ohmpilots": {}}
+    assert data["Version"] == "13"
     assert "P_Akku" not in site
     assert "BatteryStandby" not in site
     assert "SOC" not in inverter
@@ -154,12 +155,13 @@ def test_fronius_powerflow_returns_coherent_meter_data_without_battery() -> None
     assert imported_site["P_Load"] == -1200.0
     assert imported_site["P_PV"] == 0.0
     assert imported_site["rel_Autonomy"] == 0.0
-    assert imported_site["rel_SelfConsumption"] == 0.0
+    assert imported_site["rel_SelfConsumption"] is None
 
     idle_site = build_fronius_power_flow({"P": 0}, request, now)["Body"]["Data"]["Site"]
     assert idle_site["P_Grid"] == 0.0
     assert idle_site["P_Load"] == 0.0
     assert idle_site["P_PV"] == 0.0
+    assert idle_site["rel_SelfConsumption"] is None
 
     assert feed_in["Head"] == {
         "RequestArguments": {},
