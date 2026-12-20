@@ -83,24 +83,43 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
 
         return max(0.0, offset)
 
-    def _is_heating(self) -> bool:
-        """Return whether ÖkoFEN currently reports a positive heater output."""
+    def _get_power2heat_power(self) -> float:
+        """Read ÖkoFEN's actual Power2Heat consumption and normalize it to watts."""
         if not self.power2heat_power_entity_id:
-            return False
+            return 0.0
 
         state = self.hass.states.get(self.power2heat_power_entity_id)
         if state is None or state.state in ("unknown", "unavailable"):
-            return False
+            return 0.0
 
         try:
-            return float(state.state) > 0.0
+            power = float(state.state)
         except (TypeError, ValueError):
             _LOGGER.warning(
                 "Invalid ÖkoFEN Power2Heat feedback from %s: %s",
                 self.power2heat_power_entity_id,
                 state.state,
             )
-            return False
+            return 0.0
+
+        unit = state.attributes.get("unit_of_measurement")
+        if unit == "W":
+            pass
+        elif unit == "kW":
+            power *= 1000
+        else:
+            _LOGGER.warning(
+                "Unsupported ÖkoFEN Power2Heat unit from %s: %s",
+                self.power2heat_power_entity_id,
+                unit,
+            )
+            return 0.0
+
+        return max(0.0, power)
+
+    def _is_heating(self) -> bool:
+        """Return whether ÖkoFEN currently reports a positive heater output."""
+        return self._get_power2heat_power() > 0.0
 
     async def _async_update_data(self) -> dict:
         """Calculate the values exposed through the VoltoPlus HTTP API."""
@@ -113,9 +132,13 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
             else 0.0
         )
         target_power = target_current * HEATER_POWER_PER_AMP_W
-        power = (
+        # The virtual surplus is EVCC's requested power plus the configured
+        # offset. ÖkoFEN's measured Power2Heat consumption must be deducted so
+        # the simulated grid feed-in only represents power still available.
+        virtual_surplus = (
             target_power + self._get_power_offset() if target_current > 0.0 else 0.0
         )
+        power = max(0.0, virtual_surplus - self._get_power2heat_power())
         current = 0.0 if power == 0.0 else -power / HEATER_POWER_PER_AMP_W
 
         # Model a small, steady household load while exporting. When importing,
