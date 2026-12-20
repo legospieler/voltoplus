@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from custom_components.voltoplus.http_server import (
     build_fronius_active_device_info,
     build_fronius_inverter_info,
+    build_fronius_inverter_realtime,
     build_fronius_power_flow,
     build_values_payload,
     VoltoPlusHttpServer,
@@ -187,13 +188,62 @@ def test_fronius_powerflow_http_json_uses_observed_pretty_format() -> None:
     assert json.loads(body) == payload
 
 
-def test_fronius_discovery_responses_do_not_fabricate_devices() -> None:
-    request = SimpleNamespace(query={"DeviceClass": "System"})
+def test_fronius_discovery_advertises_virtual_inverter_one() -> None:
+    system_request = SimpleNamespace(query={"DeviceClass": "System"})
+    inverter_request = SimpleNamespace(query={"DeviceClass": "Inverter"})
 
-    assert build_fronius_inverter_info(request)["Body"] == {"Data": {}}
-    assert build_fronius_active_device_info(request)["Body"] == {
-        "Data": {"Inverter": {}, "Meter": {}}
+    assert build_fronius_inverter_info(system_request)["Body"] == {"Data": {}}
+    assert build_fronius_active_device_info(system_request)["Body"] == {
+        "Data": {"Inverter": {"1": {"DT": 1}}, "Meter": {}}
     }
+    assert build_fronius_active_device_info(inverter_request)["Body"] == {
+        "Data": {"1": {"DT": 1}}
+    }
+
+
+def test_fronius_common_inverter_data_matches_value_unit_schema() -> None:
+    request = SimpleNamespace(query={
+        "Scope": "Device",
+        "DeviceId": "1",
+        "DataCollection": "CommonInverterData",
+    })
+    now = __import__("datetime").datetime(
+        2026, 12, 20, 10, 0, 0, tzinfo=__import__("datetime").timezone.utc
+    )
+    payload = build_fronius_inverter_realtime(
+        {
+            "P": 2500,
+            "fronius_pv_power_w": 3000,
+            "fronius_energy_day_wh": 2000,
+            "fronius_energy_year_wh": 1250000,
+            "fronius_energy_total_wh": 6850000,
+        },
+        request,
+        now,
+    )
+    values = payload["Body"]["Data"]
+    assert values["PAC"] == {"Value": 3000, "Unit": "W"}
+    assert values["UAC"] == {"Value": 400.0, "Unit": "V"}
+    assert values["IAC"] == {"Value": 4.33, "Unit": "A"}
+    assert values["FAC"] == {"Value": 50.0, "Unit": "Hz"}
+    assert values["DAY_ENERGY"] == {"Value": 2000.0, "Unit": "Wh"}
+    assert values["YEAR_ENERGY"] == {"Value": 1250000.0, "Unit": "Wh"}
+    assert values["TOTAL_ENERGY"] == {"Value": 6850000.0, "Unit": "Wh"}
+    assert values["DeviceStatus"] == {
+        "StatusCode": 7,
+        "MgmtTimerRemainingTime": -1,
+        "ErrorCode": 0,
+        "LEDColor": 2,
+        "LEDState": 0,
+        "StateToReset": False,
+    }
+    assert payload["Head"]["RequestArguments"] == {
+        "Scope": "Device",
+        "DeviceId": "1",
+        "DataCollection": "CommonInverterData",
+        "DeviceClass": "Inverter",
+    }
+    assert json.loads(json.dumps(payload)) == payload
 
 
 def _decode_signed_register(value: int) -> int:
