@@ -205,18 +205,18 @@ def build_fronius_power_flow(data: dict, request: web.Request, now: datetime | N
                 "Inverters": {
                     "1": {
                         "DT": 1,
-                        "E_Day": energy_day_wh,
+                        "E_Day": None,
                         "E_Total": energy_total_wh,
-                        "E_Year": energy_year_wh,
+                        "E_Year": None,
                         "P": int(round(pv_power_w)),
                     }
                 },
                 "SecondaryMeters": {},
                 "Site": {
                     "BackupMode": False,
-                    "E_Day": energy_day_wh,
+                    "E_Day": None,
                     "E_Total": energy_total_wh,
-                    "E_Year": energy_year_wh,
+                    "E_Year": None,
                     "Meter_Location": "grid",
                     "Mode": "bidirectional",
                     "P_Grid": grid_power_w,
