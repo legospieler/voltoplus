@@ -32,7 +32,7 @@ The phase currents exposed by VoltoPlus are balanced and negative to represent f
 ## Features
 
 - Embedded HTTP server, default listener `0.0.0.0:80`.
-- `GET /api/v1/values` and observed ÖkoFEN path `GET /all` return the same compact VoltoPlus `json_values` payload.
+- `GET /api/v1/values` and observed ÖkoFEN path `GET /all` return the same complete 18-field VoltoPlus `json_values` payload.
 - Read-only Fronius Solar API V1 endpoints for API version discovery, PowerFlow, inverter info and active-device info.
 - Read-only Victron GX Modbus TCP responder on port 502, Unit-ID 100 (and alias 0), supporting FC03/FC04 reads of signed grid-power registers 820–822.
 - Modbus write functions are rejected; no register writes or equipment controls are performed.
@@ -57,7 +57,21 @@ The response follows the observed structure:
     {"id": "I1", "value": "-3623"},
     {"id": "I2", "value": "-3623"},
     {"id": "I3", "value": "-3623"},
-    {"id": "P", "value": "2500"}
+    {"id": "P", "value": "2500"},
+    {"id": "fwdEn", "value": "0"},
+    {"id": "rvsEn", "value": "0"},
+    {"id": "AO1", "value": "0"},
+    {"id": "AO2", "value": "0"},
+    {"id": "my-PV1", "value": "0"},
+    {"id": "abl1", "value": "0"},
+    {"id": "DO1", "value": "0"},
+    {"id": "DO2", "value": "0"},
+    {"id": "LEDS", "value": "1"},
+    {"id": "LEDP", "value": "2"},
+    {"id": "date_time", "value": {
+      "year": 2026, "month": 12, "day": 19,
+      "hour": 5, "minute": 19, "second": 53
+    }}
   ]
 }
 ```
@@ -65,8 +79,9 @@ The response follows the observed structure:
 Wire scaling:
 - Voltage U1–U3: volts × 100 (230.00 V → `"23000"`).
 - Current I1–I3: amperes × 1000.
-- Active power P: integer watts as a string.
-- All seven `value` fields are strings.
+- Active power P and auxiliary numeric fields: integer strings.
+- The `date_time.value` field is an object containing local year, month, day, hour, minute and second.
+- All 17 scalar `value` fields are strings; `date_time.value` is structured data.
 
 The observed Pelletronic request is `GET /all`; it receives the same response as `GET /api/v1/values`.
 
