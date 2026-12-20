@@ -236,7 +236,9 @@ def test_all_three_protocols_share_the_same_virtual_feed_in() -> None:
         9, 0, 100, bytes.fromhex("03 03 34 00 03"), data
     )
 
-    assert voltplus["json_values"][-1] == {"id": "P", "value": "2500"}
+    voltplus_values = {item["id"]: item["value"] for item in voltplus["json_values"]}
+    assert voltplus_values["P"] == "2500"
+    assert voltplus["json_values"][-1]["id"] == "date_time"
     assert fronius["Body"]["Data"]["Site"]["P_Grid"] == -2500.0
     phase_grid_w = [
         _decode_signed_register(int.from_bytes(victron[index:index + 2], "big"))
