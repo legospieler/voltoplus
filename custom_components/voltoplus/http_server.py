@@ -92,24 +92,29 @@ def _wire_number(value: float | int, multiplier: int = 1) -> str:
 def _format_fronius_json(value, level: int = 0) -> str:
     """Format Fronius objects with non-empty braces on separate lines."""
     indent = " " * (3 * level)
-    child_indent = " " * (3 * (level + 1))
-    if isinstance(value, dict):
-        if not value:
-            return "{}"
-        lines = ["{"]
-        for key, item in value.items():
-            key_text = json.dumps(str(key), ensure_ascii=False)
-            if isinstance(item, dict) and item:
-                lines.append(f"{child_indent}{key_text} :")
-                lines.append(_format_fronius_json(item, level + 1))
-            else:
-                item_text = json.dumps(
-                    item, ensure_ascii=False, separators=(",", ": ")
-                )
-                lines.append(f"{child_indent}{key_text} : {item_text}")
-        lines.append(f"{indent}}}")
-        return "\n".join(lines)
-    return json.dumps(value, ensure_ascii=False)
+    if not isinstance(value, dict):
+        return json.dumps(value, ensure_ascii=False)
+    if not value:
+        return f"{indent}{{}}"
+
+    lines = [f"{indent}{{"]
+    items = list(value.items())
+    for index, (key, item) in enumerate(items):
+        child_indent = " " * (3 * (level + 1))
+        key_text = json.dumps(str(key), ensure_ascii=False)
+        is_last = index == len(items) - 1
+        if isinstance(item, dict) and item:
+            lines.append(f"{child_indent}{key_text} :")
+            nested_lines = _format_fronius_json(item, level + 1).splitlines()
+            if not is_last:
+                nested_lines[-1] += ","
+            lines.extend(nested_lines)
+        else:
+            item_text = json.dumps(item, ensure_ascii=False, separators=(",", ": "))
+            suffix = "" if is_last else ","
+            lines.append(f"{child_indent}{key_text} : {item_text}{suffix}")
+    lines.append(f"{indent}}}")
+    return "\\n".join(lines)
 
 
 def build_values_payload(data: dict, now: datetime | None = None) -> dict:
