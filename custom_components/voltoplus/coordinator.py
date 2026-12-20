@@ -138,8 +138,19 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
         virtual_surplus = (
             target_power + self._get_power_offset() if target_current > 0.0 else 0.0
         )
+        # The ÖkoFEN offset is a requested control point, not measured load.
+        # Add it to EVCC's surplus, then subtract the actual Power2Heat output.
+        # Clamp only the final simulated feed-in; never clamp the intermediate
+        # EVCC-minus-consumption balance before adding the requested offset.
         power = max(0.0, virtual_surplus - self._get_power2heat_power())
-        current = 0.0 if power == 0.0 else -power / HEATER_POWER_PER_AMP_W
+        # EVCC current is the total three-phase current. The API exposes
+        # per-phase currents, so divide the total simulated power by all
+        # three phases and by the phase voltage.
+        current = (
+            0.0
+            if power == 0.0
+            else -power / (3.0 * DEFAULT_VOLTAGE_V)
+        )
 
         # Model a small, steady household load while exporting. When importing,
         # the grid supplies the complete load. This gives the Fronius API a
