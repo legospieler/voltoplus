@@ -20,7 +20,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
-    """Calculate balanced three-phase measurements from EVCC and ÖkoFEN."""
+    """Calculate simulated measurements from EVCC and ÖkoFEN."""
 
     def __init__(
         self,
@@ -30,14 +30,13 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
     ) -> None:
         self.heater_target_current_a = 0.0
         self.heater_enabled = True
+        self.additional_power_offset_w = 0.0
         # Start above the last observed original VoltoPlus counters.
         # Values use the original protocol counter unit (0.1 kWh).
         self._fwd_energy_counter = 3358.0
         self._rvs_energy_counter = 541.0
         self._last_energy_update: datetime | None = None
-        # Synthetic Fronius inverter production counters (Wh). These provide
-        # plausible historical readings and continue accumulating from the
-        # simulated PV power; they are intentionally independent of grid export.
+        # Synthetic Fronius inverter production counters (Wh).
         self._fronius_energy_day_wh = 1850.0
         self._fronius_energy_year_wh = 1_250_000.0
         self._fronius_energy_total_wh = 6_850_000.0
@@ -132,24 +131,21 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
             else 0.0
         )
         target_power = target_current * HEATER_POWER_PER_AMP_W
-        # The virtual surplus is EVCC's requested power plus the configured
-        # offset. ÖkoFEN's measured Power2Heat consumption must be deducted so
-        # the simulated grid feed-in only represents power still available.
+        # Combine EVCC power with both the ÖkoFEN offset sensor and the
+        # independently adjustable local offset. Subtract measured heater
+        # consumption only once, then clamp the final simulated feed-in.
         virtual_surplus = (
-            target_power + self._get_power_offset() if target_current > 0.0 else 0.0
+            target_power
+            + self._get_power_offset()
+            + self.additional_power_offset_w
+            if target_current > 0.0
+            else 0.0
         )
-        # The ÖkoFEN offset is a requested control point, not measured load.
-        # Add it to EVCC's surplus, then subtract the actual Power2Heat output.
-        # Clamp only the final simulated feed-in; never clamp the intermediate
-        # EVCC-minus-consumption balance before adding the requested offset.
         power = max(0.0, virtual_surplus - self._get_power2heat_power())
         # The complete simulated feed-in is assigned to L1 only.
-        # L2 and L3 remain inactive (zero current and power).
         current_l1 = 0.0 if power == 0.0 else -power / DEFAULT_VOLTAGE_V
 
-        # Model a small, steady household load while exporting. When importing,
-        # the grid supplies the complete load. This gives the Fronius API a
-        # balanced PV/load/grid picture without introducing a battery.
+        # Model a small, steady household load while exporting.
         grid_power_w = -power
         load_power_w = 500.0 if power > 0.0 else max(0.0, grid_power_w)
         pv_power_w = max(0.0, load_power_w - grid_power_w)
@@ -164,8 +160,6 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
 
         if self._last_energy_update is not None:
             elapsed = max(0.0, (now - self._last_energy_update).total_seconds())
-            # Do not invent energy for a long Home Assistant outage. Integrate
-            # at most two normal coordinator intervals per update.
             elapsed = min(elapsed, UPDATE_INTERVAL.total_seconds() * 2)
             energy_delta = abs(power) * elapsed / 360000.0
             if power > 0.0:
@@ -208,10 +202,15 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
         self.async_set_updated_data(await self._async_update_data())
 
     async def async_set_heater_target_current(self, current_a: float) -> None:
-        """Update EVCC's requested three-phase current."""
+        """Update EVCC's requested current in amperes."""
         self.heater_target_current_a = min(
             DEFAULT_HEATER_MAX_CURRENT_A, max(0.0, float(current_a))
         )
+        await self._async_refresh_values()
+
+    async def async_set_additional_power_offset(self, offset_w: float) -> None:
+        """Set the additional user-controlled power offset in watts."""
+        self.additional_power_offset_w = min(10000.0, max(-10000.0, float(offset_w)))
         await self._async_refresh_values()
 
     async def async_set_heater_enabled(self, enabled: bool) -> None:
