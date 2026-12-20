@@ -453,10 +453,12 @@ def build_fronius_meter_realtime(
     else:
         response_data = meter_data
 
-    return {
+    payload = {
         "Body": {"Data": response_data},
         "Head": _fronius_head(request, now),
     }
+    payload["Head"]["RequestArguments"].setdefault("DeviceClass", "Meter")
+    return payload
 
 
 class VoltoPlusHttpServer:
