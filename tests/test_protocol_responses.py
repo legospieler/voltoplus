@@ -1,4 +1,4 @@
-"""Golden-response and protocol compatibility tests for all simulator interfaces."""
+""""Golden-response and protocol compatibility tests for all simulator interfaces."""
 
 from __future__ import annotations
 
@@ -97,9 +97,11 @@ def test_voltoplus_missing_values_use_complete_schema_defaults() -> None:
     ]
     assert [item["value"] for item in values[:-1]] == [
         "23000", "23000", "23000",
-        "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "3358", "541",
-        "0", "0", "0", "0", "0", "1", "2",
+        "0", "0", "0", "0", "0", "0", "0",
+        "3358", "541",
+        "0", "0", "0", "0", "0", "0", "1", "2",
     ]
+    assert len(values[:-1]) == 20
     assert values[-1]["value"] == {
         "year": 2026, "month": 1, "day": 2,
         "hour": 3, "minute": 4, "second": 5,
@@ -139,7 +141,6 @@ def _decode_signed_register(value: int) -> int:
 
 
 def test_victron_modbus_response_maps_feed_in_to_negative_grid_registers() -> None:
-    # Unit-ID 100, FC03, registers 820..822, 2.5 kW synthetic feed-in.
     request_pdu = bytes.fromhex("03 03 34 00 03")
     response, details = VoltoPlusModbusServer.build_response(
         0x1234, 0, 100, request_pdu, {"P": 2500}
@@ -160,7 +161,6 @@ def test_victron_modbus_response_maps_feed_in_to_negative_grid_registers() -> No
 
 
 def test_victron_grid_registers_reverse_sign_for_grid_import() -> None:
-    # VoltoPlus negative P means import; Victron grid registers are positive.
     response, _ = VoltoPlusModbusServer.build_response(
         7, 0, 100, bytes.fromhex("04 03 34 00 03"), {"P": -1200}
     )
@@ -209,7 +209,6 @@ def test_victron_modbus_server_answers_reads_and_never_applies_writes() -> None:
         ]
         assert registers == [-833, -833, -833]
 
-        # A Modbus write is rejected with Illegal Function and cannot alter P.
         write_frame = (
             struct.pack(">HHHB", 2, 0, 6, 100)
             + bytes.fromhex("06 03 34 00 7B")
@@ -253,4 +252,4 @@ def test_all_three_protocols_share_the_same_virtual_feed_in() -> None:
         for index in (9, 11, 13)
     ]
     assert phase_grid_w == [-833, -833, -833]
-    assert sum(phase_grid_w) == -2499  # Rounded evenly to whole watts per phase.
+    assert sum(phase_grid_w) == -2499
