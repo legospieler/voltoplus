@@ -30,6 +30,11 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
     ) -> None:
         self.heater_target_current_a = 0.0
         self.heater_enabled = True
+        # Start above the last observed original VoltoPlus counters.
+        # Values use the original protocol counter unit (0.1 kWh).
+        self._fwd_energy_counter = 3358.0
+        self._rvs_energy_counter = 541.0
+        self._last_energy_update: datetime | None = None
         self.power_offset_entity_id = power_offset_entity_id
         self.power2heat_power_entity_id = power2heat_power_entity_id
         super().__init__(
@@ -105,6 +110,19 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
         )
         current = 0.0 if power == 0.0 else -power / HEATER_POWER_PER_AMP_W
 
+        now = datetime.now(timezone.utc)
+        if self._last_energy_update is not None:
+            elapsed = max(0.0, (now - self._last_energy_update).total_seconds())
+            # Do not invent energy for a long Home Assistant outage. Integrate
+            # at most two normal coordinator intervals per update.
+            elapsed = min(elapsed, UPDATE_INTERVAL.total_seconds() * 2)
+            energy_delta = abs(power) * elapsed / 360000.0
+            if power > 0.0:
+                self._fwd_energy_counter += energy_delta
+            elif power < 0.0:
+                self._rvs_energy_counter += energy_delta
+        self._last_energy_update = now
+
         return {
             "U1": DEFAULT_VOLTAGE_V,
             "U2": DEFAULT_VOLTAGE_V,
@@ -113,10 +131,15 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
             "I2": current,
             "I3": current,
             "P": power,
+            "p1": power / 3.0,
+            "p2": power / 3.0,
+            "p3": power / 3.0,
             "heater_status": "C" if self._is_heating() else "B",
-            "energy_import_kwh": 0.0,
-            "energy_export_kwh": 0.0,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "energy_import_kwh": self._rvs_energy_counter / 10.0,
+            "energy_export_kwh": self._fwd_energy_counter / 10.0,
+            "fwdEn": self._fwd_energy_counter,
+            "rvsEn": self._rvs_energy_counter,
+            "timestamp": now.isoformat(),
         }
 
     async def _async_refresh_values(self) -> None:

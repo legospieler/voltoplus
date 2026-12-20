@@ -90,7 +90,7 @@ def _wire_number(value: float | int, multiplier: int = 1) -> str:
 
 
 def build_values_payload(data: dict, now: datetime | None = None) -> dict:
-    """Build the complete observed 18-field VoltoPlus values response."""
+    """Build the complete VoltoPlus values response including per-phase power."""
     if now is None:
         # Keep the protocol module importable in its lightweight unit-test
         # environment while using Home Assistant's configured timezone at runtime.
@@ -108,8 +108,11 @@ def build_values_payload(data: dict, now: datetime | None = None) -> dict:
         {"id": "I2", "value": _wire_number(data.get("I2", 0.0), 1000)},
         {"id": "I3", "value": _wire_number(data.get("I3", 0.0), 1000)},
         {"id": "P", "value": _wire_number(data.get("P", 0.0))},
-        {"id": "fwdEn", "value": _wire_number(data.get("fwdEn", 0))},
-        {"id": "rvsEn", "value": _wire_number(data.get("rvsEn", 0))},
+        {"id": "p1", "value": _wire_number(data.get("p1", data.get("P", 0.0) / 3.0))},
+        {"id": "p2", "value": _wire_number(data.get("p2", data.get("P", 0.0) / 3.0))},
+        {"id": "p3", "value": _wire_number(data.get("p3", data.get("P", 0.0) / 3.0))},
+        {"id": "fwdEn", "value": _wire_number(data.get("fwdEn", 3358))},
+        {"id": "rvsEn", "value": _wire_number(data.get("rvsEn", 541))},
         {"id": "AO1", "value": _wire_number(data.get("AO1", 0))},
         {"id": "AO2", "value": _wire_number(data.get("AO2", 0))},
         {"id": "my-PV1", "value": _wire_number(data.get("my-PV1", 0))},

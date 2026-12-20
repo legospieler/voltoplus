@@ -32,7 +32,7 @@ The phase currents exposed by VoltoPlus are balanced and negative to represent f
 ## Features
 
 - Embedded HTTP server, default listener `0.0.0.0:80`.
-- `GET /api/v1/values` and observed ÖkoFEN path `GET /all` return the same complete 18-field VoltoPlus `json_values` payload.
+- `GET /api/v1/values` and observed ÖkoFEN path `GET /all` return the same complete 21-field VoltoPlus `json_values` payload, including per-phase power `p1`–`p3`.
 - Read-only Fronius Solar API V1 endpoints for API version discovery, PowerFlow, inverter info and active-device info.
 - Read-only Victron GX Modbus TCP responder on port 502, Unit-ID 100 (and alias 0), supporting FC03/FC04 reads of signed grid-power registers 820–822.
 - Modbus write functions are rejected; no register writes or equipment controls are performed.
@@ -46,7 +46,7 @@ The phase currents exposed by VoltoPlus are balanced and negative to represent f
 
 ## VoltoPlus HTTP compatibility
 
-The response follows the observed structure:
+The response follows the observed structure with the simulator-specific per-phase power fields added:
 
 ```json
 {
@@ -58,8 +58,11 @@ The response follows the observed structure:
     {"id": "I2", "value": "-3623"},
     {"id": "I3", "value": "-3623"},
     {"id": "P", "value": "2500"},
-    {"id": "fwdEn", "value": "0"},
-    {"id": "rvsEn", "value": "0"},
+    {"id": "p1", "value": "833"},
+    {"id": "p2", "value": "833"},
+    {"id": "p3", "value": "833"},
+    {"id": "fwdEn", "value": "3358"},
+    {"id": "rvsEn", "value": "541"},
     {"id": "AO1", "value": "0"},
     {"id": "AO2", "value": "0"},
     {"id": "my-PV1", "value": "0"},
@@ -79,9 +82,11 @@ The response follows the observed structure:
 Wire scaling:
 - Voltage U1–U3: volts × 100 (230.00 V → `"23000"`).
 - Current I1–I3: amperes × 1000.
-- Active power P and auxiliary numeric fields: integer strings.
+- Total active power P and per-phase active power p1–p3: integer watts as strings. The three phase values are balanced (P / 3), with the same sign convention as P.
+- Cumulative energy counters `fwdEn` and `rvsEn` start above the last observed original-device values (3357 and 540) and accumulate in the original 0.1 kWh counter unit while simulated power is active. `fwdEn` accumulates positive VoltoPlus feed-in; `rvsEn` accumulates negative power/import.
+- Auxiliary numeric fields: integer strings.
 - The `date_time.value` field is an object containing local year, month, day, hour, minute and second.
-- All 17 scalar `value` fields are strings; `date_time.value` is structured data.
+- All 20 scalar `value` fields are strings; `date_time.value` is structured data.
 
 The observed Pelletronic request is `GET /all`; it receives the same response as `GET /api/v1/values`.
 
