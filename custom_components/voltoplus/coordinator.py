@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -41,8 +41,8 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
         self._fronius_energy_day_wh = 1850.0
         self._fronius_energy_year_wh = 1_250_000.0
         self._fronius_energy_total_wh = 6_850_000.0
-        self._fronius_energy_day = datetime.now().date()
-        self._fronius_energy_year = datetime.now().year
+        self._fronius_energy_day = datetime.now().astimezone().date()
+        self._fronius_energy_year = datetime.now().astimezone().year
         self.power_offset_entity_id = power_offset_entity_id
         self.power2heat_power_entity_id = power2heat_power_entity_id
         super().__init__(
@@ -125,7 +125,14 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
         load_power_w = 500.0 if power > 0.0 else max(0.0, grid_power_w)
         pv_power_w = max(0.0, load_power_w - grid_power_w)
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now().astimezone()
+        if self._fronius_energy_day != now.date():
+            self._fronius_energy_day_wh = 0.0
+            self._fronius_energy_day = now.date()
+        if self._fronius_energy_year != now.year:
+            self._fronius_energy_year_wh = 0.0
+            self._fronius_energy_year = now.year
+
         if self._last_energy_update is not None:
             elapsed = max(0.0, (now - self._last_energy_update).total_seconds())
             # Do not invent energy for a long Home Assistant outage. Integrate
@@ -141,12 +148,6 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
             self._fronius_energy_year_wh += pv_energy_delta_wh
             self._fronius_energy_total_wh += pv_energy_delta_wh
 
-        if self._fronius_energy_day != now.date():
-            self._fronius_energy_day_wh = 0.0
-            self._fronius_energy_day = now.date()
-        if self._fronius_energy_year != now.year:
-            self._fronius_energy_year_wh = 0.0
-            self._fronius_energy_year = now.year
         self._last_energy_update = now
 
         return {
