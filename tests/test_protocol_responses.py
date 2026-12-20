@@ -108,7 +108,7 @@ def test_voltoplus_missing_values_use_complete_schema_defaults() -> None:
     }
 
 
-def test_fronius_powerflow_returns_complete_schema_and_full_battery() -> None:
+def test_fronius_powerflow_returns_complete_schema_without_battery() -> None:
     request = SimpleNamespace(query={})
     now = __import__("datetime").datetime(
         2026, 12, 19, 12, 30, 0, tzinfo=__import__("datetime").timezone.utc
