@@ -28,12 +28,14 @@ FRONIUS_POWER_FLOW_PATH = "/solar_api/v1/GetPowerFlowRealtimeData.fcgi"
 FRONIUS_INVERTER_INFO_PATH = "/solar_api/v1/GetInverterInfo.cgi"
 FRONIUS_ACTIVE_DEVICE_INFO_PATH = "/solar_api/v1/GetActiveDeviceInfo.cgi"
 FRONIUS_INVERTER_REALTIME_PATH = "/solar_api/v1/GetInverterRealtimeData.cgi"
+FRONIUS_METER_REALTIME_PATH = "/solar_api/v1/GetMeterRealtimeData.cgi"
 FRONIUS_PATHS = {
     FRONIUS_API_VERSION_PATH,
     FRONIUS_POWER_FLOW_PATH,
     FRONIUS_INVERTER_INFO_PATH,
     FRONIUS_ACTIVE_DEVICE_INFO_PATH,
     FRONIUS_INVERTER_REALTIME_PATH,
+    FRONIUS_METER_REALTIME_PATH,
 }
 KNOWN_PATHS = {API_VALUES_PATH, API_HEALTH_PATH, ALL_PATH, *FRONIUS_PATHS}
 _SENSITIVE_KEY = re.compile(r"(authorization|token|password|secret|cookie|api[_-]?key|credential)", re.I)
@@ -337,6 +339,126 @@ def build_fronius_inverter_realtime(
     payload["Head"]["RequestArguments"].setdefault("DeviceClass", "Inverter")
     return payload
 
+
+def build_fronius_meter_realtime(
+    data: dict, request: web.Request, now: datetime | None = None
+) -> dict:
+    """Build a Fronius Smart Meter response for the primary grid connection.
+
+    Meter 0 is located at the grid interconnection point (location 0). Thus
+    positive active power means grid import and negative active power means
+    feed-in. VoltoPlus uses the opposite sign for P (positive feed-in).
+    """
+    now = now or datetime.now().astimezone()
+    scope = request.query.get("Scope", "System")
+    device_id = request.query.get("DeviceId", "0")
+
+    if scope not in {"System", "Device"}:
+        meter_data = {}
+    elif scope == "Device" and device_id != "0":
+        meter_data = {}
+    else:
+        # Keep the Fronius grid meter consistent with the existing VoltoPlus
+        # and Fronius power-flow sign conventions.
+        grid_power_w = -float(data.get("P", 0.0))
+        phase_grid_power = [
+            -float(data.get(f"p{phase}", data.get("P", 0.0) / 3.0))
+            for phase in (1, 2, 3)
+        ]
+        # Avoid small rounding drift between the phase channels and the sum.
+        phase_grid_power[2] += grid_power_w - sum(phase_grid_power)
+
+        voltages = [
+            max(1.0, float(data.get(f"U{phase}", 230.0)))
+            for phase in (1, 2, 3)
+        ]
+        phase_currents = [
+            abs(power) / voltage
+            for power, voltage in zip(phase_grid_power, voltages)
+        ]
+        phase_apparent = [abs(power) for power in phase_grid_power]
+        phase_factors = [
+            0.0 if power == 0 else (1.0 if power > 0 else -1.0)
+            for power in phase_grid_power
+        ]
+
+        # These are the simulator's existing monotonically increasing
+        # VoltoPlus energy counters, converted from kWh to Fronius Wh.
+        imported_wh = max(0.0, float(data.get("energy_import_kwh", 0.0)) * 1000.0)
+        exported_wh = max(0.0, float(data.get("energy_export_kwh", 0.0)) * 1000.0)
+        phase_import_wh = imported_wh / 3.0
+        phase_export_wh = exported_wh / 3.0
+
+        meter_data = {
+            "Current_AC_Phase_1": round(phase_currents[0], 3),
+            "Current_AC_Phase_2": round(phase_currents[1], 3),
+            "Current_AC_Phase_3": round(phase_currents[2], 3),
+            "Current_AC_Sum": round(sum(phase_currents), 3),
+            "Details": {
+                "Manufacturer": "Fronius",
+                "Model": "Smart_Meter_63A",
+            },
+            "Enable": 1,
+            "EnergyReactive_VArAC_Sum_Consumed": 0.0,
+            "EnergyReactive_VArAC_Sum_Produced": 0.0,
+            "EnergyReal_WAC_Minus_Absolute": round(exported_wh, 1),
+            "EnergyReal_WAC_Plus_Absolute": round(imported_wh, 1),
+            "EnergyReal_WAC_Phase_1_Consumed": round(phase_import_wh, 1),
+            "EnergyReal_WAC_Phase_1_Produced": round(phase_export_wh, 1),
+            "EnergyReal_WAC_Phase_2_Consumed": round(phase_import_wh, 1),
+            "EnergyReal_WAC_Phase_2_Produced": round(phase_export_wh, 1),
+            "EnergyReal_WAC_Phase_3_Consumed": round(phase_import_wh, 1),
+            "EnergyReal_WAC_Phase_3_Produced": round(phase_export_wh, 1),
+            "EnergyReal_WAC_Sum_Consumed": round(imported_wh, 1),
+            "EnergyReal_WAC_Sum_Produced": round(exported_wh, 1),
+            "Frequency_Phase_Average": 50.0,
+            "Meter_Location_Current": 0,
+            "PowerApparent_S_Phase_1": round(phase_apparent[0], 1),
+            "PowerApparent_S_Phase_2": round(phase_apparent[1], 1),
+            "PowerApparent_S_Phase_3": round(phase_apparent[2], 1),
+            "PowerApparent_S_Sum": round(sum(phase_apparent), 1),
+            "PowerFactor_Phase_1": round(phase_factors[0], 3),
+            "PowerFactor_Phase_2": round(phase_factors[1], 3),
+            "PowerFactor_Phase_3": round(phase_factors[2], 3),
+            "PowerFactor_Sum": (
+                round(grid_power_w / sum(phase_apparent), 3)
+                if sum(phase_apparent) else 0.0
+            ),
+            "PowerReactive_Q_Phase_1": 0.0,
+            "PowerReactive_Q_Phase_2": 0.0,
+            "PowerReactive_Q_Phase_3": 0.0,
+            "PowerReactive_Q_Sum": 0.0,
+            "PowerReal_P_Phase_1": round(phase_grid_power[0], 1),
+            "PowerReal_P_Phase_2": round(phase_grid_power[1], 1),
+            "PowerReal_P_Phase_3": round(phase_grid_power[2], 1),
+            "PowerReal_P_Sum": round(grid_power_w, 1),
+            "TimeStamp": int(now.timestamp()),
+            "Visible": 1,
+            "Voltage_AC_PhaseToPhase_12": round(
+                (voltages[0] ** 2 + voltages[1] ** 2 + voltages[0] * voltages[1]) ** 0.5, 1
+            ),
+            "Voltage_AC_PhaseToPhase_23": round(
+                (voltages[1] ** 2 + voltages[2] ** 2 + voltages[1] * voltages[2]) ** 0.5, 1
+            ),
+            "Voltage_AC_PhaseToPhase_31": round(
+                (voltages[2] ** 2 + voltages[0] ** 2 + voltages[2] * voltages[0]) ** 0.5, 1
+            ),
+            "Voltage_AC_Phase_1": round(voltages[0], 1),
+            "Voltage_AC_Phase_2": round(voltages[1], 1),
+            "Voltage_AC_Phase_3": round(voltages[2], 1),
+        }
+
+    if scope == "System":
+        response_data = {"0": meter_data} if meter_data else {}
+    else:
+        response_data = meter_data
+
+    return {
+        "Body": {"Data": response_data},
+        "Head": _fronius_head(request, now),
+    }
+
+
 class VoltoPlusHttpServer:
     """Own the local HTTP listener for the VoltoPlus and Fronius APIs."""
 
@@ -384,6 +506,7 @@ class VoltoPlusHttpServer:
         app.router.add_get(FRONIUS_INVERTER_INFO_PATH, self._handle_fronius_inverter_info)
         app.router.add_get(FRONIUS_ACTIVE_DEVICE_INFO_PATH, self._handle_fronius_active_device_info)
         app.router.add_get(FRONIUS_INVERTER_REALTIME_PATH, self._handle_fronius_inverter_realtime)
+        app.router.add_get(FRONIUS_METER_REALTIME_PATH, self._handle_fronius_meter_realtime)
         app.router.add_route("*", "/{tail:.*}", self._handle_unknown)
         self._runner = web.AppRunner(app, access_log=None)
         await self._runner.setup()
@@ -559,6 +682,13 @@ class VoltoPlusHttpServer:
         """Return CommonInverterData for the virtual Fronius inverter."""
         return self._json_response(
             build_fronius_inverter_realtime(self.coordinator.data or {}, request),
+            indent=3,
+        )
+
+    async def _handle_fronius_meter_realtime(self, request: web.Request) -> web.Response:
+        """Return Smart Meter 0 data for System or Device scope requests."""
+        return self._json_response(
+            build_fronius_meter_realtime(self.coordinator.data or {}, request),
             indent=3,
         )
 
