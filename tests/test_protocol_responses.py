@@ -29,6 +29,9 @@ def test_voltoplus_wire_response_matches_complete_observed_schema() -> None:
             "I2": 1.44,
             "I3": 0.921,
             "P": 405,
+            "p1": 135,
+            "p2": 135,
+            "p3": 135,
             "fwdEn": 3356,
             "rvsEn": 540,
             "LEDS": 1,
@@ -46,6 +49,9 @@ def test_voltoplus_wire_response_matches_complete_observed_schema() -> None:
             {"id": "I2", "value": "1440"},
             {"id": "I3", "value": "921"},
             {"id": "P", "value": "405"},
+            {"id": "p1", "value": "135"},
+            {"id": "p2", "value": "135"},
+            {"id": "p3", "value": "135"},
             {"id": "fwdEn", "value": "3356"},
             {"id": "rvsEn", "value": "540"},
             {"id": "AO1", "value": "0"},
@@ -85,7 +91,7 @@ def test_voltoplus_missing_values_use_complete_schema_defaults() -> None:
     )
     values = payload["json_values"]
     assert [item["id"] for item in values] == [
-        "U1", "U2", "U3", "I1", "I2", "I3", "P", "fwdEn", "rvsEn",
+        "U1", "U2", "U3", "I1", "I2", "I3", "P", "p1", "p2", "p3", "fwdEn", "rvsEn",
         "AO1", "AO2", "my-PV1", "abl1", "DO1", "DO2", "LEDS", "LEDP",
         "date_time",
     ]
@@ -238,6 +244,7 @@ def test_all_three_protocols_share_the_same_virtual_feed_in() -> None:
 
     voltplus_values = {item["id"]: item["value"] for item in voltplus["json_values"]}
     assert voltplus_values["P"] == "2500"
+    assert [voltplus_values[key] for key in ("p1", "p2", "p3")] == ["833", "833", "833"]
     assert voltplus["json_values"][-1]["id"] == "date_time"
     assert fronius["Body"]["Data"]["Site"]["P_Grid"] == -2500.0
     phase_grid_w = [
