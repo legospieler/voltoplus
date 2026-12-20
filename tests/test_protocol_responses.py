@@ -108,7 +108,7 @@ def test_voltoplus_missing_values_use_complete_schema_defaults() -> None:
     }
 
 
-def test_fronius_powerflow_inverts_voltoplus_grid_sign() -> None:
+def test_fronius_powerflow_returns_complete_schema_and_full_battery() -> None:
     request = SimpleNamespace(query={})
     now = __import__("datetime").datetime(
         2026, 12, 19, 12, 30, 0, tzinfo=__import__("datetime").timezone.utc
@@ -116,16 +116,39 @@ def test_fronius_powerflow_inverts_voltoplus_grid_sign() -> None:
 
     feed_in = build_fronius_power_flow({"P": 2500}, request, now)
     grid_import = build_fronius_power_flow({"P": -1200}, request, now)
+    data = feed_in["Body"]["Data"]
 
-    assert feed_in["Body"]["Data"]["Site"] == {"P_Grid": -2500.0}
-    assert grid_import["Body"]["Data"]["Site"] == {"P_Grid": 1200.0}
+    assert data["Site"] == {
+        "BackupMode": False,
+        "BatteryStandby": True,
+        "E_Day": None,
+        "E_Total": None,
+        "E_Year": None,
+        "Meter_Location": "grid",
+        "Mode": "bidirectional",
+        "P_Akku": 0.0,
+        "P_Grid": -2500.0,
+        "P_Load": None,
+        "P_PV": None,
+        "rel_Autonomy": None,
+        "rel_SelfConsumption": None,
+    }
+    assert data["Inverters"]["1"] == {
+        "Battery_Mode": "normal",
+        "DT": 99,
+        "E_Day": None,
+        "E_Total": None,
+        "E_Year": None,
+        "P": 0,
+        "SOC": 100,
+    }
+    assert grid_import["Body"]["Data"]["Site"]["P_Grid"] == 1200.0
     assert feed_in["Head"] == {
         "RequestArguments": {},
         "Status": {"Code": 0, "Reason": "", "UserMessage": ""},
         "Timestamp": "2026-12-19T12:30:00+00:00",
     }
-    assert feed_in["Version"] == "12"
-
+    assert data["Version"] == "12"
 
 def test_fronius_discovery_responses_do_not_fabricate_devices() -> None:
     request = SimpleNamespace(query={"DeviceClass": "System"})
