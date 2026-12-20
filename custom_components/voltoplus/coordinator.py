@@ -133,7 +133,9 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
         target_power = target_current * HEATER_POWER_PER_AMP_W
         # Combine EVCC power with both the ÖkoFEN offset sensor and the
         # independently adjustable local offset. Subtract measured heater
-        # consumption only once, then clamp the final simulated feed-in.
+        # consumption only once. Keep the result signed: negative VoltoPlus
+        # power represents positive grid import and tells ÖkoFEN to reduce
+        # its output instead of making the simulated meter appear idle.
         virtual_surplus = (
             target_power
             + self._get_power_offset()
@@ -141,8 +143,9 @@ class VoltoPlusCoordinator(DataUpdateCoordinator[dict]):
             if target_current > 0.0
             else 0.0
         )
-        power = max(0.0, virtual_surplus - self._get_power2heat_power())
-        # The complete simulated feed-in is assigned to L1 only.
+        power = virtual_surplus - self._get_power2heat_power()
+        # The complete signed grid power is assigned to L1 only. VoltoPlus
+        # uses negative current for feed-in and positive current for import.
         current_l1 = 0.0 if power == 0.0 else -power / DEFAULT_VOLTAGE_V
 
         # Model a small, steady household load while exporting.
