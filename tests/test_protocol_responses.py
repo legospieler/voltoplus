@@ -180,7 +180,7 @@ def test_fronius_powerflow_http_json_uses_observed_pretty_format() -> None:
 
     assert body.startswith('{\n   "Body"')
     assert '\n         "Inverters"' in body
-    assert '\n                  "DT": 1' in body
+    assert '\n               "DT": 1' in body
     assert json.loads(body) == payload
 
 
