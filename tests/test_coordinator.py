@@ -33,17 +33,17 @@ def _coordinator(*, offset_w: float, actual_power_w: float, additional_offset_w:
     return coordinator
 
 
-def test_sollwert_adds_oekofen_and_additional_offsets_and_subtracts_actual_consumption():
+def test_sollwert_ignores_oekofen_offset_and_subtracts_actual_consumption():
     coordinator = _coordinator(
         offset_w=100, actual_power_w=60, additional_offset_w=50
     )
 
     data = asyncio.run(coordinator._async_update_data())
 
-    # 0.7 A * 230 V + 100 W ÖkoFEN offset + 50 W local offset - 60 W
-    # measured consumption = 251 W.
-    assert data["P"] == 251
-    assert data["p1"] == 251
+    # 0.7 A * 230 V + 50 W local offset - 60 W measured consumption = 151 W.
+    # The configured 100 W ÖkoFEN offset must not affect the result.
+    assert data["P"] == 151
+    assert data["p1"] == 151
     assert data["p2"] == data["p3"] == 0
     assert data["I1"] == -251 / 230
     assert data["I2"] == data["I3"] == 0
@@ -56,9 +56,9 @@ def test_additional_offset_can_reduce_the_simulated_feed_in():
 
     data = asyncio.run(coordinator._async_update_data())
 
-    assert data["P"] == 126
-    assert data["p1"] == 126
-    assert data["I1"] == -126 / 230
+    assert data["P"] == 26
+    assert data["p1"] == 26
+    assert data["I1"] == -26 / 230
 
 
 def test_sollwert_is_clamped_after_all_components_are_applied():
@@ -68,9 +68,9 @@ def test_sollwert_is_clamped_after_all_components_are_applied():
 
     data = asyncio.run(coordinator._async_update_data())
 
-    # 161 W - 300 W + 100 W + 50 W = 11 W.
-    assert data["P"] == 11
-    assert data["p1"] == 11
+    # 161 W - 300 W + 50 W = -89 W; the ÖkoFEN offset is ignored.
+    assert data["P"] == -89
+    assert data["p1"] == -89
     assert data["p2"] == data["p3"] == 0
 
 
@@ -100,11 +100,11 @@ def test_negative_power_is_preserved_when_actual_consumption_exceeds_virtual_sur
 
     data = asyncio.run(coordinator._async_update_data())
 
-    # 161 W + 100 W - 50 W - 400 W = -189 W (grid import).
-    assert data["P"] == -189
-    assert data["p1"] == -189
+    # 161 W - 50 W - 400 W = -289 W (grid import).
+    assert data["P"] == -289
+    assert data["p1"] == -289
     assert data["p2"] == data["p3"] == 0
-    assert data["I1"] == 189 / 230
+    assert data["I1"] == 289 / 230
     assert data["I2"] == data["I3"] == 0
 
 
