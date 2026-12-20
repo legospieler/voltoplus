@@ -108,7 +108,7 @@ def _format_fronius_json(value, level: int = 0) -> str:
                 )
                 lines.append(f"{child_indent}{key_text} : {item_text}")
         lines.append(f"{indent}}}")
-        return "\\n".join(lines)
+        return "\n".join(lines)
     return json.dumps(value, ensure_ascii=False)
 
 
