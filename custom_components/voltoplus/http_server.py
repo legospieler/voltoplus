@@ -180,8 +180,8 @@ def build_fronius_power_flow(data: dict, request: web.Request, now: datetime | N
     """Build a Fronius Solar API V1.13-shaped response without battery storage.
 
     VoltoPlus P is positive for feed-in; Fronius P_Grid is positive for import.
-    A synthetic 500 W household load is modelled while exporting. During import,
-    the grid supplies the full load. PV, load and grid therefore balance.
+    Household load defaults to zero when no explicit load is supplied.
+    PV, load and grid therefore balance.
     """
     now = now or datetime.now().astimezone()
     grid_power_w = round(-float(data.get("P", 0.0)), 1)
@@ -292,7 +292,7 @@ def build_fronius_inverter_realtime(
     now = now or datetime.now().astimezone()
     pv_power_w = max(
         0.0,
-        float(data.get("fronius_pv_power_w", max(0.0, 500.0 + float(data.get("P", 0.0))))),
+        float(data.get("fronius_pv_power_w", max(0.0, float(data.get("P", 0.0))))),
     )
 
     # The observed inverter is single-phase (approximately 230 V AC).
