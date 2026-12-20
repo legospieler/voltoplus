@@ -83,6 +83,7 @@ Wire scaling:
 - Voltage U1–U3: volts × 100 (230.00 V → `"23000"`).
 - Current I1–I3: amperes × 1000.
 - Total active power P and per-phase active power p1–p3: integer watts as strings. The three phase values are balanced (P / 3), with the same sign convention as P.
+- Cumulative energy counters `fwdEn` and `rvsEn` start above the last observed original-device values (3357 and 540) and accumulate in the original 0.1 kWh counter unit while simulated power is active. `fwdEn` accumulates positive VoltoPlus feed-in; `rvsEn` accumulates negative power/import.
 - Auxiliary numeric fields: integer strings.
 - The `date_time.value` field is an object containing local year, month, day, hour, minute and second.
 - All 17 scalar `value` fields are strings; `date_time.value` is structured data.
