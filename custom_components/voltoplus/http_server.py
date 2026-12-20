@@ -266,7 +266,7 @@ def build_fronius_active_device_info(
     if device_class == "System":
         data = {
             "Inverter": inverter,
-            "Meter": {"0": {"DT": -1}},
+            "Meter": {"0": {"DT": -1, "Serial": "00000000"}},
             "Ohmpilot": {},
             "Storage": {"0": {"DT": -1}},
         }
