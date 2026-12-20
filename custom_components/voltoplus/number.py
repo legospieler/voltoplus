@@ -26,6 +26,7 @@ class VoltoPlusHeaterTargetCurrentNumber(VoltoPlusEntity, NumberEntity):
     _attr_native_min_value = 0
     _attr_native_max_value = DEFAULT_HEATER_MAX_CURRENT_A
     _attr_native_step = 0.1
+    _attr_suggested_display_precision = 1
     _attr_native_unit_of_measurement = UnitOfElectricCurrent.AMPERE
     _attr_mode = NumberMode.BOX
     _attr_translation_key = "heater_max_current"
