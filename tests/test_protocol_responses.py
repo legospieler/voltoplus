@@ -194,7 +194,12 @@ def test_fronius_discovery_advertises_virtual_inverter_one() -> None:
 
     assert build_fronius_inverter_info(system_request)["Body"] == {"Data": {}}
     assert build_fronius_active_device_info(system_request)["Body"] == {
-        "Data": {"Inverter": {"1": {"DT": 1}}, "Meter": {}}
+        "Data": {
+            "Inverter": {"1": {"DT": 1}},
+            "Meter": {"0": {"DT": -1}},
+            "Ohmpilot": {},
+            "Storage": {"0": {"DT": -1}},
+        }
     }
     assert build_fronius_active_device_info(inverter_request)["Body"] == {
         "Data": {"1": {"DT": 1}}
@@ -222,20 +227,26 @@ def test_fronius_common_inverter_data_matches_value_unit_schema() -> None:
         now,
     )
     values = payload["Body"]["Data"]
-    assert values["PAC"] == {"Value": 3000, "Unit": "W"}
-    assert values["UAC"] == {"Value": 400.0, "Unit": "V"}
-    assert values["IAC"] == {"Value": 4.33, "Unit": "A"}
+    assert values["PAC"] == {"Value": 3000.0, "Unit": "W"}
+    assert values["UAC"] == {"Value": 230.0, "Unit": "V"}
+    assert values["IAC"] == {"Value": 13.22, "Unit": "A"}
     assert values["FAC"] == {"Value": 50.0, "Unit": "Hz"}
-    assert values["DAY_ENERGY"] == {"Value": 2000.0, "Unit": "Wh"}
-    assert values["YEAR_ENERGY"] == {"Value": 1250000.0, "Unit": "Wh"}
+    assert values["SAC"] == {"Value": 3030.3, "Unit": "VA"}
+    assert values["DAY_ENERGY"] == {"Value": None, "Unit": "Wh"}
+    assert values["YEAR_ENERGY"] == {"Value": None, "Unit": "Wh"}
     assert values["TOTAL_ENERGY"] == {"Value": 6850000.0, "Unit": "Wh"}
+    assert values["UDC"] == {"Value": 300.0, "Unit": "V"}
+    assert values["UDC_2"] == {"Value": 620.0, "Unit": "V"}
+    assert values["IDC"] == {"Value": 5.0, "Unit": "A"}
+    assert values["IDC_2"] == {"Value": 2.42, "Unit": "A"}
+    assert values["UDC_3"] == {"Value": None, "Unit": "V"}
+    assert values["UDC_4"] == {"Value": None, "Unit": "V"}
+    assert values["IDC_3"] == {"Value": None, "Unit": "A"}
+    assert values["IDC_4"] == {"Value": None, "Unit": "A"}
     assert values["DeviceStatus"] == {
-        "StatusCode": 7,
-        "MgmtTimerRemainingTime": -1,
         "ErrorCode": 0,
-        "LEDColor": 2,
-        "LEDState": 0,
-        "StateToReset": False,
+        "InverterState": "Running",
+        "StatusCode": 7,
     }
     assert payload["Head"]["RequestArguments"] == {
         "Scope": "Device",
