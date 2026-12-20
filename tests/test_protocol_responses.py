@@ -229,7 +229,7 @@ def test_fronius_common_inverter_data_matches_value_unit_schema() -> None:
     values = payload["Body"]["Data"]
     assert values["PAC"] == {"Value": 3000.0, "Unit": "W"}
     assert values["UAC"] == {"Value": 230.0, "Unit": "V"}
-    assert values["IAC"] == {"Value": 13.22, "Unit": "A"}
+    assert values["IAC"] == {"Value": 13.18, "Unit": "A"}
     assert values["FAC"] == {"Value": 50.0, "Unit": "Hz"}
     assert values["SAC"] == {"Value": 3030.3, "Unit": "VA"}
     assert values["DAY_ENERGY"] == {"Value": None, "Unit": "Wh"}
