@@ -89,7 +89,7 @@ def test_negative_voltoplus_power_represents_positive_grid_import():
     assert data["p2"] == data["p3"] == 0
     assert data["I1"] == 1000 / 230
     assert data["I2"] == data["I3"] == 0
-    assert data["fronius_load_power_w"] == 1000
+    assert data["fronius_load_power_w"] == 0
     assert data["fronius_pv_power_w"] == 0
 
 
@@ -106,3 +106,13 @@ def test_negative_power_is_preserved_when_actual_consumption_exceeds_virtual_sur
     assert data["p2"] == data["p3"] == 0
     assert data["I1"] == 189 / 230
     assert data["I2"] == data["I3"] == 0
+
+
+def test_simulated_household_load_is_zero_during_feed_in():
+    coordinator = _coordinator(offset_w=0, actual_power_w=0)
+
+    data = asyncio.run(coordinator._async_update_data())
+
+    assert data["P"] == 161
+    assert data["fronius_load_power_w"] == 0
+    assert data["fronius_pv_power_w"] == 161
