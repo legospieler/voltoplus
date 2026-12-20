@@ -12,6 +12,7 @@ from custom_components.voltoplus.http_server import (
     build_fronius_inverter_info,
     build_fronius_power_flow,
     build_values_payload,
+    VoltoPlusHttpServer,
 )
 from custom_components.voltoplus.modbus_server import VoltoPlusModbusServer
 
@@ -168,6 +169,20 @@ def test_fronius_powerflow_returns_coherent_meter_data_without_battery() -> None
         "Status": {"Code": 0, "Reason": "", "UserMessage": ""},
         "Timestamp": "2026-12-19T12:30:00+00:00",
     }
+
+
+def test_fronius_powerflow_http_json_uses_observed_pretty_format() -> None:
+    payload = build_fronius_power_flow({"P": 0}, SimpleNamespace(query={}))
+    response = VoltoPlusHttpServer._json_response(
+        SimpleNamespace(), payload, indent=3
+    )
+    body = response.body.decode("utf-8")
+
+    assert body.startswith('{\n   "Body"')
+    assert '\n         "Inverters"' in body
+    assert '\n                  "DT": 1' in body
+    assert json.loads(body) == payload
+
 
 def test_fronius_discovery_responses_do_not_fabricate_devices() -> None:
     request = SimpleNamespace(query={"DeviceClass": "System"})
