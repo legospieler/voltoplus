@@ -6,6 +6,7 @@ import html
 import json
 import logging
 import re
+import hashlib
 import time
 from collections import deque
 from datetime import datetime
@@ -249,7 +250,9 @@ class VoltoPlusHttpServer:
             duration_ms = round((time.perf_counter() - started) * 1000, 1)
             self._record_request(
                 request, request_params=request_params, response_body=None,
-                status=500, response_bytes=0, duration_ms=duration_ms,
+                status=500, response_bytes=0,
+                response_body_sha256=hashlib.sha256(b"").hexdigest(),
+                response_headers={}, duration_ms=duration_ms,
                 unexpected=unexpected,
             )
             _LOGGER.exception("VoltoPlus HTTP request failed: %s %s", request.method, request.path)
@@ -257,14 +260,25 @@ class VoltoPlusHttpServer:
 
         duration_ms = round((time.perf_counter() - started) * 1000, 1)
         raw_response = getattr(response, "body", None)
-        response_bytes = len(raw_response) if isinstance(raw_response, (bytes, bytearray)) else 0
+        response_body_bytes = (
+            bytes(raw_response)
+            if isinstance(raw_response, (bytes, bytearray))
+            else b""
+        )
+        response_bytes = len(response_body_bytes)
         response_body = _decode_payload(
-            bytes(raw_response) if isinstance(raw_response, (bytes, bytearray)) else b"",
+            response_body_bytes,
             response.headers.get("Content-Type"),
         )
         self._record_request(
             request, request_params=request_params, response_body=response_body,
             status=response.status, response_bytes=response_bytes,
+            response_body_sha256=hashlib.sha256(response_body_bytes).hexdigest(),
+            response_headers={
+                key: value[:500]
+                for key, value in response.headers.items()
+                if not _SENSITIVE_KEY.search(key)
+            },
             duration_ms=duration_ms, unexpected=unexpected,
         )
         log = _LOGGER.warning if unexpected else _LOGGER.info
@@ -277,7 +291,8 @@ class VoltoPlusHttpServer:
 
     def _record_request(
         self, request: web.Request, *, request_params: dict, response_body,
-        status: int, response_bytes: int, duration_ms: float, unexpected: bool,
+        status: int, response_bytes: int, response_body_sha256: str,
+        response_headers: dict, duration_ms: float, unexpected: bool,
     ) -> None:
         """Store a bounded request/response record for the diagnostics sensor."""
         item = {
@@ -289,10 +304,18 @@ class VoltoPlusHttpServer:
             "client": request.remote,
             "host": request.headers.get("Host"),
             "user_agent": request.headers.get("User-Agent", "")[:200],
+            "request_headers": {
+                key: value[:500]
+                for key, value in request.headers.items()
+                if not _SENSITIVE_KEY.search(key)
+            },
             "content_type": request.headers.get("Content-Type"),
             "antwort": {
                 "status": status,
+                "http_version": f"{request.version.major}.{request.version.minor}",
+                "headers": dict(response_headers),
                 "bytes": response_bytes,
+                "sha256": response_body_sha256,
                 "inhalt": response_body,
             },
             "dauer_ms": duration_ms,
