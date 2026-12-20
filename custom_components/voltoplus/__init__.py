@@ -41,6 +41,7 @@ _OBSOLETE_ENTITY_KEYS = {
     "enabled",
     "manual_mode",
     "heater_target_power",
+    "modbus_requests",
 }
 
 
