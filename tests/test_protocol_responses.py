@@ -11,6 +11,7 @@ from custom_components.voltoplus.http_server import (
     build_fronius_active_device_info,
     build_fronius_inverter_info,
     build_fronius_inverter_realtime,
+    build_fronius_meter_realtime,
     build_fronius_power_flow,
     build_values_payload,
     VoltoPlusHttpServer,
@@ -388,3 +389,96 @@ def test_legacy_all_endpoint_returns_nginx_style_404() -> None:
     assert response.headers["Server"] == "nginx"
     assert "<title>404 Not Found</title>" in body
     assert "<center>nginx</center>" in body
+
+
+def test_fronius_smart_meter_device_scope_reports_import_export_and_counters() -> None:
+    from datetime import datetime, timezone
+
+    now = datetime(2026, 12, 20, 12, 0, 0, tzinfo=timezone.utc)
+    export_request = SimpleNamespace(query={"Scope": "Device", "DeviceId": "0"})
+    export = build_fronius_meter_realtime(
+        {
+            "P": 3000,
+            "p1": 1000,
+            "p2": 1000,
+            "p3": 1000,
+            "U1": 230,
+            "U2": 231,
+            "U3": 229,
+            "energy_import_kwh": 54.1,
+            "energy_export_kwh": 335.8,
+        },
+        export_request,
+        now,
+    )
+    meter = export["Body"]["Data"]
+    assert meter["Meter_Location_Current"] == 0
+    assert meter["PowerReal_P_Phase_1"] == -1000.0
+    assert meter["PowerReal_P_Phase_2"] == -1000.0
+    assert meter["PowerReal_P_Phase_3"] == -1000.0
+    assert meter["PowerReal_P_Sum"] == -3000.0
+    assert meter["EnergyReal_WAC_Sum_Consumed"] == 54100.0
+    assert meter["EnergyReal_WAC_Sum_Produced"] == 335800.0
+    assert meter["EnergyReal_WAC_Plus_Absolute"] == 54100.0
+    assert meter["EnergyReal_WAC_Minus_Absolute"] == 335800.0
+    assert meter["Enable"] == meter["Visible"] == 1
+    assert meter["Details"] == {
+        "Manufacturer": "Fronius",
+        "Model": "Smart_Meter_63A",
+    }
+    assert meter["TimeStamp"] == int(now.timestamp())
+    assert export["Head"]["RequestArguments"]["DeviceClass"] == "Meter"
+
+    import_request = SimpleNamespace(query={"Scope": "Device", "DeviceId": "0"})
+    imported = build_fronius_meter_realtime(
+        {
+            "P": -1200,
+            "p1": -400,
+            "p2": -400,
+            "p3": -400,
+            "energy_import_kwh": 55.0,
+            "energy_export_kwh": 335.8,
+        },
+        import_request,
+        now,
+    )["Body"]["Data"]
+    assert imported["PowerReal_P_Phase_1"] == 400.0
+    assert imported["PowerReal_P_Phase_2"] == 400.0
+    assert imported["PowerReal_P_Phase_3"] == 400.0
+    assert imported["PowerReal_P_Sum"] == 1200.0
+    assert imported["EnergyReal_WAC_Sum_Consumed"] == 55000.0
+    assert imported["EnergyReal_WAC_Sum_Produced"] == 335800.0
+
+    idle = build_fronius_meter_realtime(
+        {"P": 0, "energy_import_kwh": 55.0, "energy_export_kwh": 335.8},
+        import_request,
+        now,
+    )["Body"]["Data"]
+    assert idle["PowerReal_P_Sum"] == 0.0
+    assert idle["PowerReal_P_Phase_1"] == 0.0
+    assert idle["Current_AC_Sum"] == 0.0
+
+
+def test_fronius_smart_meter_system_scope_and_unknown_device() -> None:
+    system_request = SimpleNamespace(query={"Scope": "System"})
+    system = build_fronius_meter_realtime({"P": 900}, system_request)
+    assert set(system["Body"]["Data"]) == {"0"}
+    assert system["Body"]["Data"]["0"]["PowerReal_P_Sum"] == -900.0
+
+    unknown_device = build_fronius_meter_realtime(
+        {"P": 900},
+        SimpleNamespace(query={"Scope": "Device", "DeviceId": "7"}),
+    )
+    assert unknown_device["Body"]["Data"] == {}
+
+
+def test_fronius_smart_meter_phase_power_sums_to_grid_power() -> None:
+    request = SimpleNamespace(query={"Scope": "Device", "DeviceId": "0"})
+    meter = build_fronius_meter_realtime(
+        {"P": 1234, "p1": 300, "p2": 400, "p3": 500},
+        request,
+    )["Body"]["Data"]
+    phase_sum = sum(
+        meter[f"PowerReal_P_Phase_{phase}"] for phase in (1, 2, 3)
+    )
+    assert phase_sum == meter["PowerReal_P_Sum"] == -1234.0
