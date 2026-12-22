@@ -56,9 +56,6 @@
       "heater_status": {
         "name": "Heizstab Status"
       },
-      "http_requests": {
-        "name": "HTTP-Anfragen"
-      },
       "modbus_requests": {
         "name": "Modbus TCP Diagnose"
       }
